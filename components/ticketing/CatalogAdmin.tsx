@@ -6,7 +6,7 @@ type Category = { id: string; name: string; slug: string; description: string; i
 type Product = { categoryId: string | null; imagePath: string | null; policy: string | null; id: string; name: string; slug: string; description: string | null; type: string; price: number; active: boolean; schedules: { scheduleId: string; price: number; active: boolean }[] };
 type Schedule = { id: string; date: string; session: string; capacity: number; reserved: number; sold: number; active: boolean };
 const field = "mt-1 block min-h-12 w-full rounded-lg border border-forest/20 bg-white px-3 py-2";
-const button = "min-h-12 rounded-full bg-forest px-6 text-sm font-semibold text-white disabled:opacity-50";
+const button = "min-h-12 rounded-full bg-[#ea580c] px-6 text-sm font-semibold text-white disabled:opacity-50";
 export function CatalogAdmin() {
   const [data, setData] = useState<{ products: Product[]; schedules: Schedule[]; categories: Category[] }>({ products: [], schedules: [], categories: [] });
   const [error, setError] = useState(""); const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);

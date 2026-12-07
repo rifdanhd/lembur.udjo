@@ -13,6 +13,8 @@ export type Receipt = {
   totalAmount: number;
   expiresAt: string;
   checkoutUrl: string | null;
+  qrAvailable: boolean;
+  customer: { name: string; whatsapp: string | null } | null;
   items: { name: string; quantity: number; total: number; date: string; session: string }[];
   tickets: { code: string; status: string }[];
 };

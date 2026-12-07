@@ -1,41 +1,47 @@
 .portal {
-  /* Lembur Udjo Parahyangan design tokens — bamboo & earth palette */
-  --color-forest: #3d2a1f;
-  --color-forest-light: #6d4c41;
+  /* Lembur Udjo Parahyangan design tokens — hijau & alam */
+  --color-forest: #1f4d36;
+  --color-forest-hover: #2f6b47;
+  --color-forest-light: #3a7d55;
   --color-bamboo: #a56b3e;
   --color-bamboo-light: #c8915d;
-  --color-cream: #faf8f3;
+  --color-green-soft: #e8f1ea;
+  --color-cream: #f2f5f2;
   --color-surface: #ffffff;
-  --color-border: #e3dbd1;
-  --color-text: #3d2a1f;
-  --color-text-muted: #6b5b52;
-  --color-text-soft: #9a8a7c;
+  --color-border: #d4e0d7;
+  --color-text: #1a2e22;
+  --color-text-muted: #4a6356;
+  --color-text-soft: #7a9e8a;
   --radius-xl: 1rem;
   --radius-2xl: 1.25rem;
-  --shadow-sm: 0 1px 2px 0 rgb(61 42 31 / 0.06);
-  --shadow-md: 0 4px 6px -1px rgb(61 42 31 / 0.08), 0 2px 4px -2px rgb(61 42 31 / 0.04);
-  --shadow-lg: 0 10px 15px -3px rgb(61 42 31 / 0.08), 0 4px 6px -4px rgb(61 42 31 / 0.04);
+  --shadow-sm: 0 1px 2px 0 rgb(31 77 54 / 0.06);
+  --shadow-md: 0 4px 6px -1px rgb(31 77 54 / 0.08), 0 2px 4px -2px rgb(31 77 54 / 0.04);
+  --shadow-lg: 0 10px 15px -3px rgb(31 77 54 / 0.08), 0 4px 6px -4px rgb(31 77 54 / 0.04);
 
   background: var(--color-cream);
   color: var(--color-text);
-  font-family: var(--font-ticket-condensed), "Arial Narrow", sans-serif;
-  font-size: 18px;
+  font-family: var(--font-ticket-sans), "Barlow", system-ui, sans-serif;
+  font-size: 16px;
   line-height: 1.6;
 }
 
-.portal :global(.font-playfair) {
-  font-family: var(--font-ticket-condensed), "Arial Narrow", sans-serif;
-  font-weight: 600;
-  font-style: normal;
-  letter-spacing: -.015em;
+.portal :global(.font-serif-ticket),
+.portal :global(.font-playfair),
+.portal :global(.cond) {
+  font-family: var(--font-ticket-serif), "Libre Caslon Condensed", Georgia, serif;
 }
-.portal :global(.italic) { font-style: normal; }
-.portal :global(.text-sm) { font-size: 1rem; }
-.portal :global(.text-xs) { font-size: .875rem; }
+
+.portal :global(.font-sans-ticket) {
+  font-family: var(--font-ticket-sans), "Barlow", system-ui, sans-serif;
+}
+
+.portal :global(.italic) { font-style: italic; }
+.portal :global(.text-sm) { font-size: 0.9375rem; }
+.portal :global(.text-xs) { font-size: 0.8125rem; }
 .portal :is(main, section, article, aside, form, fieldset, label) { min-width: 0; }
 .portal :is(h1, h2, h3, p) { overflow-wrap: anywhere; }
 .portal :is(a, button) { touch-action: manipulation; }
-.portal :is(a, button):focus-visible { outline: 2px solid var(--color-bamboo); outline-offset: 4px; }
+.portal :is(a, button):focus-visible { outline: 2px solid var(--color-forest); outline-offset: 4px; }
 .portal :is(a, button) > svg { flex-shrink: 0; }
 
 .portal a:global(.text-white) { color: #fff; }

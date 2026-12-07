@@ -1,18 +1,10 @@
-import { bookingOrigin } from "./booking-origin";
 import type { CheckoutProvider } from "./orders";
 import { requireSandbox } from "./config";
 import { BookingError, verifyNotification } from "./security";
-import { notificationSchema, providerStatusSchema } from "./validation";
+import { notificationSchema, providerStatusSchema, qrisChargeSchema } from "./validation";
 import { applyPaymentStatus } from "./orders";
+import { validQrCodeUrl } from "./payment-qr";
 import type { PrismaClient } from "@prisma/client";
-
-export function validCheckoutUrl(value: string) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && url.hostname === "app.sandbox.midtrans.com" && (!url.port || url.port === "443")
-      && !url.username && !url.password && url.pathname.startsWith("/snap/");
-  } catch { return false; }
-}
 
 // Per-transaction override only for disposable local testing. Never changes the
 // merchant dashboard, and refuses any shared database or non-HTTPS receiver.
@@ -37,29 +29,49 @@ export function midtransProvider(): CheckoutProvider {
   return {
     async create(order, customer) {
       const notification = sandboxNotificationOverride();
-      const response = await fetch("https://app.sandbox.midtrans.com/snap/v1/transactions", {
+      const itemsTotal = order.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+      const serviceFee = order.totalAmount - itemsTotal;
+      const itemDetails = [
+        ...order.items.map((item) => ({
+          id: item.productId,
+          name: item.productName.slice(0, 50),
+          price: item.unitPrice,
+          quantity: item.quantity,
+        })),
+        ...(serviceFee > 0 ? [{ id: "service-fee", name: "Biaya Layanan", price: serviceFee, quantity: 1 }] : []),
+      ];
+
+      const response = await fetch("https://api.sandbox.midtrans.com/v2/charge", {
         method: "POST", headers: { ...headers, ...(notification ? { "X-Override-Notification": notification } : {}) }, redirect: "error", signal: AbortSignal.timeout(10_000), cache: "no-store",
         body: JSON.stringify({
+          payment_type: "qris",
           transaction_details: { order_id: order.orderNumber, gross_amount: order.totalAmount },
-          item_details: order.items.map((item) => ({ id: item.productId, name: item.productName.slice(0, 50), price: item.unitPrice, quantity: item.quantity })),
+          item_details: itemDetails,
           customer_details: { first_name: customer.name, email: customer.email, phone: customer.whatsapp },
-          enabled_payments: ["bca_va", "bni_va", "bri_va", "permata_va", "gopay", "other_qris", "shopeepay"],
+          qris: { acquirer: "gopay" },
           expiry: { start_time: `${new Date(order.expiresAt.getTime() - 900_000).toISOString().slice(0, 19).replace("T", " ")} +0000`, unit: "minutes", duration: 15 },
-          page_expiry: { unit: "minutes", duration: 15 },
-          callbacks: { finish: `${bookingOrigin()}/pesanan/${order.orderNumber}` },
         }),
       });
-      if (!response.ok) throw new BookingError("GATEWAY_UNAVAILABLE", 502);
-      const data = await response.json();
-      if (typeof data.redirect_url !== "string" || !validCheckoutUrl(data.redirect_url)) throw new BookingError("GATEWAY_UNAVAILABLE", 502);
-      return data.redirect_url;
+      if (!response.ok) {
+        console.error("Midtrans charge error:", response.status);
+        throw new BookingError("GATEWAY_UNAVAILABLE", 502);
+      }
+      const parsed = qrisChargeSchema.safeParse(await response.json().catch(() => null));
+      if (!parsed.success || parsed.data.order_id !== order.orderNumber
+        || Number(parsed.data.gross_amount) !== order.totalAmount || parsed.data.transaction_status !== "pending") {
+        throw new BookingError("GATEWAY_UNAVAILABLE", 502);
+      }
+      const qrAction = parsed.data.actions?.find((action) => action.name === "generate-qr-code");
+      const qrCodeUrl = qrAction?.url && validQrCodeUrl(qrAction.url) ? qrAction.url : undefined;
+      if (!parsed.data.qr_string && !qrCodeUrl) throw new BookingError("GATEWAY_UNAVAILABLE", 502);
+      return { qrString: parsed.data.qr_string, qrCodeUrl, providerPaymentId: parsed.data.transaction_id, rawResponse: parsed.data };
     },
     async status(orderNumber) {
       const response = await fetch(`https://api.sandbox.midtrans.com/v2/${encodeURIComponent(orderNumber)}/status`, {
         headers, redirect: "error", signal: AbortSignal.timeout(10_000), cache: "no-store",
       });
       const data = await response.json();
-      if (data.status_code === "404") return null; // Snap may not yet have a selected payment method.
+      if (data.status_code === "404") return null; // No Core API transaction exists yet.
       if (!response.ok) throw new BookingError("GATEWAY_UNAVAILABLE", 502);
       const parsed = providerStatusSchema.safeParse(data);
       if (!parsed.success || parsed.data.order_id !== orderNumber) throw new BookingError("GATEWAY_UNAVAILABLE", 502);

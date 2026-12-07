@@ -4,8 +4,10 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import type { CheckoutInput, ProviderStatus } from "./validation";
 import type { Catalog, Receipt } from "./types";
 import { BookingError, digest } from "./security";
+import { paymentQr } from "./payment-qr";
+import { TICKET_SERVICE_FEE } from "./pricing";
 
-const includeOrder = { items: { include: { schedule: true } }, payments: true, tickets: true } satisfies Prisma.OrderInclude;
+const includeOrder = { items: { include: { schedule: true } }, payments: true, tickets: true, customer: true } satisfies Prisma.OrderInclude;
 type FullOrder = Prisma.OrderGetPayload<{ include: typeof includeOrder }>;
 type Tx = Prisma.TransactionClient;
 const transactionOptions = { maxWait: 10_000, timeout: 20_000 };
@@ -96,7 +98,7 @@ export async function reserveOrder(db: PrismaClient, input: CheckoutInput, now =
       const unitPrice = offer?.price ?? product.price;
       return { productId: product.id, scheduleId: schedule.id, productName: product.name, unitPrice, quantity: item.quantity, lineTotal: unitPrice * item.quantity };
     });
-    const totalAmount = items.reduce((sum, item) => sum + item.lineTotal, 0);
+    const totalAmount = items.reduce((sum, item) => sum + item.lineTotal, 0) + TICKET_SERVICE_FEE;
     if (!Number.isSafeInteger(totalAmount) || totalAmount <= 0 || totalAmount > 1_000_000_000) throw new BookingError("INVALID_TOTAL");
     // Existing customer profiles are never overwritten by an unauthenticated buyer.
     const customer = await tx.customer.upsert({ where: { email: input.customer.email }, update: {}, create: input.customer });
@@ -112,22 +114,33 @@ export async function reserveOrder(db: PrismaClient, input: CheckoutInput, now =
   }, transactionOptions);
 }
 
+export type CheckoutSession = {
+  checkoutUrl?: string | null;
+  qrString?: string | null;
+  qrCodeUrl?: string | null;
+  providerPaymentId?: string | null;
+  rawResponse?: unknown;
+};
+
 export type CheckoutProvider = {
-  create(order: FullOrder, customer: CheckoutInput["customer"]): Promise<string>;
+  create(order: FullOrder, customer: CheckoutInput["customer"]): Promise<CheckoutSession>;
   status(orderNumber: string): Promise<ProviderStatus | null>;
 };
 
 export async function startCheckout(db: PrismaClient, order: FullOrder, customer: CheckoutInput["customer"], provider: CheckoutProvider) {
   const payment = order.payments[0];
   if (order.status !== "PENDING" || order.expiresAt <= new Date() || !payment || payment.checkoutUrl) return;
-  const claimed = await db.payment.updateMany({ where: { id: payment.id, checkoutStartedAt: null, status: "PENDING" }, data: { checkoutStartedAt: new Date() } });
+  const claimed = await db.payment.updateMany({ where: { id: payment.id, checkoutUrl: null, status: "PENDING", checkoutStartedAt: null }, data: { checkoutStartedAt: new Date() } });
   if (!claimed.count) return;
   try {
-    const checkoutUrl = await provider.create(order, customer);
-    await db.payment.update({ where: { id: payment.id }, data: { checkoutUrl } });
-  } catch {
-    // A timed-out create may have succeeded upstream. Keep the hold; never
-    // duplicate the gateway transaction or release a possibly paid reservation.
+    const session = await provider.create(order, customer);
+    await db.payment.update({ where: { id: payment.id }, data: {
+      checkoutUrl: session.checkoutUrl || null,
+      providerPaymentId: session.providerPaymentId || null,
+      rawResponse: session.rawResponse === undefined ? undefined : session.rawResponse as Prisma.InputJsonValue,
+    } });
+  } catch (err) {
+    console.error("Gagal membuat transaksi Midtrans:", err);
     await db.auditLog.create({ data: { action: "CHECKOUT_CREATE_UNCERTAIN", entityType: "Order", entityId: order.id } });
   }
 }
@@ -136,8 +149,12 @@ export async function receipt(db: PrismaClient, orderNumber: string): Promise<Re
   await expireOrder(db, orderNumber);
   const order = await db.order.findUnique({ where: { orderNumber }, include: includeOrder });
   if (!order) throw new BookingError("NOT_FOUND", 404);
+  const payment = order.payments[0];
+  const qr = paymentQr(payment?.rawResponse);
   return { orderNumber: order.orderNumber, status: order.status, totalAmount: order.totalAmount,
-    expiresAt: order.expiresAt.toISOString(), checkoutUrl: order.status === "PENDING" ? order.payments[0]?.checkoutUrl || null : null,
+    expiresAt: order.expiresAt.toISOString(), checkoutUrl: order.status === "PENDING" ? payment?.checkoutUrl || null : null,
+    qrAvailable: order.status === "PENDING" && Boolean(qr.qrString || qr.qrCodeUrl),
+    customer: order.customer ? { name: order.customer.name, whatsapp: order.customer.whatsapp } : null,
     items: order.items.map((item) => ({ name: item.productName, quantity: item.quantity, total: item.lineTotal, date: item.schedule.date.toISOString().slice(0, 10), session: item.schedule.session })),
     tickets: order.tickets.map((ticket) => ({ code: ticket.code, status: ticket.status })) };
 }

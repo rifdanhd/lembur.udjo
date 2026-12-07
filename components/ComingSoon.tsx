@@ -5,16 +5,20 @@ import { useSyncExternalStore } from "react";
 import { siteForHost } from "@/lib/site-domains";
 
 const subscribe = () => () => {};
-const isPublicWebsite = () => !["app", "ticket"].includes(siteForHost(window.location.host));
+const currentSite = () => siteForHost(window.location.host);
 
-// Dikontrol per-environment: hanya nyala bila di-set di .env server build
-// (mis. di VPS). Lokal dibiarkan kosong supaya tidak ikut tampil.
-const SHOW_COMING_SOON =
-  process.env.NEXT_PUBLIC_SHOW_COMING_SOON === "1" ||
-  process.env.NEXT_PUBLIC_SHOW_COMING_SOON === "true";
+// NEXT_PUBLIC_SHOW_COMING_SOON:
+// - "1"/"true"  : paksa tampil di semua host (mis. preview deployment).
+// - "0"/"false" : paksa mati (dipakai saat peluncuran situs).
+// - kosong      : tampil secara default hanya di lemburudjoparahyangan.com/www,
+//                 sehingga localhost dan subdomain tetap bisa dipakai kerja.
+const ENV_FLAG = process.env.NEXT_PUBLIC_SHOW_COMING_SOON;
+const FORCE_ON = ENV_FLAG === "1" || ENV_FLAG === "true";
+const FORCE_OFF = ENV_FLAG === "0" || ENV_FLAG === "false";
 
-// Rute back-office tetap terbuka agar tim bisa masuk CRM.
-const OPEN_ROUTES = ["/admin", "/api"];
+// Rute back-office dan halaman info tetap terbuka agar tim dan pengunjung
+// masih bisa menghubungi kami selama situs ditutup.
+const OPEN_ROUTES = ["/admin", "/api", "/info"];
 
 // Turunan 2560x1440 dari public/Gemini_Generated_Image_j7jqibj7jqibj7jq.jpeg
 // (sudah dipadatkan ke WebP agar tidak mengirim 3,5 MB di halaman Coming Soon).
@@ -22,14 +26,12 @@ const BACKGROUND_IMAGE = "/coming-soon.webp";
 
 export default function ComingSoon() {
   const pathname = usePathname();
-  const publicWebsite = useSyncExternalStore(subscribe, isPublicWebsite, () => false);
+  const site = useSyncExternalStore(subscribe, currentSite, () => "preview" as const);
 
-  if (!SHOW_COMING_SOON || !publicWebsite) return null;
+  const enabled = FORCE_ON || (!FORCE_OFF && site === "website");
+  if (!enabled) return null;
 
-  // The public information page must remain available while the homepage is gated.
-  if (pathname !== "/") return null;
-
-  if (pathname && OPEN_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))) {
+  if (OPEN_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))) {
     return null;
   }
 

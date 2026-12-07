@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PortalTitle, LoginPrompt } from "@/components/ticketing/PortalShared";
+import { LoginPrompt } from "@/components/ticketing/PortalShared";
 import { OrderStatus } from "@/components/ticketing/PortalFlow";
 import { currentVisitor } from "@/lib/ticketing/visitor-server";
 import { ticketingDb } from "@/lib/ticketing/db";
@@ -8,14 +8,75 @@ import { ownedOrder } from "@/lib/ticketing/visitor-auth";
 import { orderNumberSchema } from "@/lib/ticketing/validation";
 import { receipt } from "@/lib/ticketing/orders";
 import { BookingError } from "@/lib/ticketing/security";
-export const metadata = { title: "Status Pesanan" };
+
+export const metadata = { title: "Rincian & Status Pesanan — Lembur Udjo Parahyangan" };
+
 export default async function StatusPage({ params }: { params: Promise<{ orderNumber: string }> }) {
   const { orderNumber } = await params;
-  if (orderNumber === "contoh") return <><PortalTitle title="Contoh status pesanan" description="Ilustrasi halaman setelah pemesanan dibuka. Ini bukan pesanan nyata dan tidak dapat dibayar." /><section className="max-w-3xl rounded-2xl border border-dashed border-amber-800/25 bg-white p-7 sm:p-10"><p className="text-xs font-semibold uppercase tracking-widest text-amber-800">Contoh — bukan pesanan</p><h2 className="mt-4 font-playfair text-2xl">Menunggu pembayaran</h2><p className="mt-5 text-sm leading-7 text-stone-600">Nomor pesanan, total harga resmi, tanggal kunjungan, sesi, dan batas waktu akan muncul di sini setelah pesanan dibuat.</p><dl className="mt-6 space-y-4 border-y border-forest/10 py-6 text-sm"><div className="flex justify-between gap-4"><dt>Nomor pesanan</dt><dd>Belum dibuat</dd></div><div className="flex justify-between gap-4"><dt>Batas pembayaran</dt><dd>15 menit saat dibuka</dd></div><div className="flex justify-between gap-4"><dt>Total pembayaran</dt><dd>Menunggu harga resmi</dd></div></dl><p className="mt-5 text-xs leading-6 text-stone-500">Tiket hanya diterbitkan setelah konfirmasi pembayaran dari server. Halaman contoh ini tidak menerbitkan tiket.</p><div className="mt-6 flex flex-wrap gap-4"><Link href="/checkout" className="inline-flex min-h-11 items-center rounded-full bg-forest px-5 text-sm text-white">Kembali ke checkout</Link><Link href="/tiket-saya" className="inline-flex min-h-11 items-center text-sm underline">Tiket saya</Link><Link href="/bantuan" className="inline-flex min-h-11 items-center text-sm underline">Bantuan</Link></div></section></>;
+
+  if (orderNumber === "contoh") {
+    return (
+      <div className="pt-28 sm:pt-32 pb-24 px-4 sm:px-6 max-w-4xl mx-auto min-h-[75vh]">
+        <div className="rounded-2xl border border-dashed border-amber-800/25 bg-amber-50/50 p-7 sm:p-10">
+          <p className="text-xs font-semibold uppercase tracking-widest text-amber-800">Contoh — bukan pesanan</p>
+          <h2 className="mt-2 font-serif-ticket text-2xl font-bold text-[#1f4d36]">Menunggu pembayaran simulasi</h2>
+          <p className="mt-3 text-sm leading-relaxed text-[#44544a]">
+            Nomor pesanan dan rincian transaksi akan muncul di sini setelah pemesanan dibuat.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-4">
+            <Link href="/checkout" className="inline-flex min-h-11 items-center rounded-full bg-[#ea580c] px-6 text-sm font-semibold text-white hover:bg-[#c2410c]">
+              Kembali ke checkout
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!orderNumberSchema.safeParse(orderNumber).success) notFound();
+
   const visitor = await currentVisitor();
-  if (!visitor) return <><PortalTitle title="Status pesanan" description="Masuk dengan akun pemilik pesanan untuk melanjutkan." /><LoginPrompt next={`/pesanan/${orderNumber}`} /></>;
-  try { await ownedOrder(ticketingDb(), visitor.id, orderNumber); }
-  catch (error) { if (error instanceof BookingError && error.code === "NOT_FOUND") notFound(); throw error; }
-  return <><PortalTitle title="Status pesanan" description="Periksa konfirmasi dan batas pembayaran pesananmu di sini." /><OrderStatus initial={await receipt(ticketingDb(), orderNumber)} /></>;
+  if (!visitor) {
+    return (
+      <div className="pt-28 sm:pt-32 pb-24 px-4 sm:px-6 max-w-xl mx-auto min-h-[75vh]">
+        <div className="mb-6">
+          <h1 className="font-serif-ticket text-3xl font-bold text-[#1f4d36]">Status Pesanan</h1>
+          <p className="mt-1 text-sm text-[#44544a]">Masuk dengan akun pemilik pesanan untuk melanjutkan.</p>
+        </div>
+        <LoginPrompt next={`/pesanan/${orderNumber}`} />
+      </div>
+    );
+  }
+
+  try {
+    await ownedOrder(ticketingDb(), visitor.id, orderNumber);
+  } catch (error) {
+    if (error instanceof BookingError && error.code === "NOT_FOUND") notFound();
+    throw error;
+  }
+
+  const initialReceipt = await receipt(ticketingDb(), orderNumber);
+
+  return (
+    <div className="pt-28 sm:pt-32 pb-24 px-4 sm:px-6 max-w-4xl mx-auto min-h-[75vh]">
+      {/* Breadcrumbs */}
+      <div className="flex items-center gap-2 text-xs sm:text-sm text-[#4a6356] font-medium mb-6">
+        <Link href="/beranda-tiket" className="hover:text-[#1f4d36] hover:underline">
+          Beranda
+        </Link>
+        <span>/</span>
+        <Link href="/order-tickets" className="hover:text-[#1f4d36] hover:underline">
+          Pesan Tiket
+        </Link>
+        <span>/</span>
+        <Link href="/account/bookings" className="hover:text-[#1f4d36] hover:underline">
+          Riwayat Pesanan
+        </Link>
+        <span>/</span>
+        <span className="text-[#1f4d36] font-bold">{orderNumber}</span>
+      </div>
+
+      <OrderStatus initial={initialReceipt} customerEmail={visitor.email} />
+    </div>
+  );
 }

@@ -84,8 +84,15 @@ export default function LoginForm() {
             className="absolute inset-0 bg-linear-to-t from-forest via-forest/40 to-forest/40"
           />
           <div className="relative flex items-center gap-3">
-            <span className="flex size-12 items-center justify-center rounded-2xl border border-white/25 bg-white/10 backdrop-blur-sm">
-              <Sprout size={25} aria-hidden="true" />
+            <span className="flex size-12 items-center justify-center rounded-2xl bg-[#F7F5F0] p-1.5 shadow-sm">
+              <Image
+                src="/LOGO_Lembur.udjo.png"
+                alt="Logo Lembur Udjo Parahyangan"
+                width={80}
+                height={88}
+                className="size-9 object-contain"
+                priority
+              />
             </span>
             <div>
               <p className="text-lg font-semibold tracking-tight">
@@ -143,8 +150,14 @@ export default function LoginForm() {
           <div className="flex flex-1 items-center justify-center py-8 sm:py-12">
             <div className="w-full max-w-[420px]">
               <div className="mb-8 flex items-center gap-3 lg:hidden">
-                <span className="flex size-11 items-center justify-center rounded-2xl bg-forest text-cream">
-                  <Sprout size={23} aria-hidden="true" />
+                <span className="flex size-11 items-center justify-center rounded-2xl bg-[#F7F5F0] p-1.5 shadow-sm border border-stone-200">
+                  <Image
+                    src="/LOGO_Lembur.udjo.png"
+                    alt="Logo Lembur Udjo Parahyangan"
+                    width={40}
+                    height={44}
+                    className="size-8 object-contain"
+                  />
                 </span>
                 <div>
                   <p className="font-semibold text-forest">Lembur Udjo</p>

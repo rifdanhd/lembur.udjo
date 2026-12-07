@@ -16,6 +16,7 @@ import CrmFollowUps from "./CrmFollowUps";
 import CrmShell, { type CrmView } from "./CrmShell";
 import LeadDrawer from "./LeadDrawer";
 import WebsiteImages from "./WebsiteImages";
+import type { StaffSummary } from "@/lib/ticketing/staff";
 
 function rupiah(v: number | null) {
   if (!v) return "—";
@@ -30,13 +31,16 @@ export default function CrmApp({
   initialLeads,
   initialError,
   initialToday,
+  initialTicketSummary,
 }: {
   initialLeads: Lead[];
   initialError?: string;
   initialToday: string;
+  initialTicketSummary?: StaffSummary | null;
 }) {
   const router = useRouter();
   const [leads, setLeads] = useState<Lead[]>(initialLeads);
+  const [ticketSummary, setTicketSummary] = useState<StaffSummary | null>(initialTicketSummary || null);
   const [error, setError] = useState(initialError || "");
   const [hasLoaded, setHasLoaded] = useState(!initialError);
   const [refreshing, setRefreshing] = useState(false);
@@ -57,6 +61,21 @@ export default function CrmApp({
   useEffect(() => {
     const timer = window.setInterval(() => setToday(jakartaDate()), 60_000);
     return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const paramView = new URLSearchParams(window.location.search).get("view");
+      if (
+        paramView === "ringkasan" ||
+        paramView === "kontak" ||
+        paramView === "reservasi" ||
+        paramView === "tindak-lanjut" ||
+        paramView === "gambar-beranda"
+      ) {
+        setView(paramView);
+      }
+    }
   }, []);
 
   async function load() {
@@ -229,6 +248,7 @@ export default function CrmApp({
             onAdd={() => setShowNew(true)}
             onSelect={setSelectedId}
             onViewLeads={viewLeads}
+            ticketSummary={ticketSummary}
           />
         )}
 

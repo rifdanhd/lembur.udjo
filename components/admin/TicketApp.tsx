@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { rupiah } from "@/lib/ticketing/types";
 import type { StaffOrder, StaffOrderStatus, StaffSummary } from "@/lib/ticketing/staff";
+import CrmShell from "./CrmShell";
 
 const PAGE_SIZE = 25;
 
@@ -71,10 +72,12 @@ export default function TicketApp({
   initialOrders,
   initialSummary,
   initialError,
+  readOnly = false,
 }: {
   initialOrders: StaffOrder[];
   initialSummary: StaffSummary | null;
   initialError: string;
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [orders, setOrders] = useState<StaffOrder[]>(initialOrders);
@@ -82,6 +85,7 @@ export default function TicketApp({
   const [error, setError] = useState(initialError);
   const [notice, setNotice] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [filter, setFilter] = useState<StaffOrderStatus | "">("");
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
@@ -187,6 +191,34 @@ export default function TicketApp({
     }
   }
 
+  async function syncAll() {
+    setSyncing(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch("/api/staff/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "sync-all" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401) {
+          router.push("/admin/login");
+          return;
+        }
+        throw new Error(data.error || "Gagal sinkronisasi dengan Midtrans.");
+      }
+      if (data.summary) setSummary(data.summary);
+      setNotice(data.message || "Sinkronisasi selesai.");
+      await load(filter, appliedSearch);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   async function logout() {
     setLoggingOut(true);
     try {
@@ -212,51 +244,8 @@ export default function TicketApp({
   ];
 
   return (
-    <div className="min-h-svh bg-cream text-stone-900">
-      <a
-        href="#tiket-workspace"
-        className="sr-only z-50 rounded-xl bg-white px-4 py-3 text-forest focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
-      >
-        Ke daftar pesanan
-      </a>
-      <header className="sticky top-0 z-20 border-b border-stone-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex min-h-20 max-w-[1400px] items-center gap-3 px-4 sm:px-6 lg:px-8">
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-xs text-stone-500">
-              <span className="hidden sm:inline">Admin</span>
-              <span className="hidden sm:inline" aria-hidden="true">
-                ·
-              </span>
-              <span className="truncate">Panel tiket</span>
-            </p>
-            <p className="mt-0.5 truncate text-sm font-semibold text-forest">Tiket Lembur Udjo</p>
-          </div>
-          <div className="ml-auto flex items-center gap-2">
-            <Link href="/admin/tiket/check-in" className="inline-flex min-h-11 items-center rounded-xl border border-stone-300 px-3 text-sm font-semibold">Riwayat check-in</Link>
-            <Link href="/admin/tiket/katalog" className="inline-flex min-h-11 items-center rounded-xl border border-stone-300 px-3 text-sm font-semibold">Katalog & jadwal</Link>
-            <Link
-              href="/admin"
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-300 px-3 text-sm font-semibold text-stone-700 transition-colors hover:bg-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest ${focus}`}
-            >
-              <Users size={18} aria-hidden="true" />
-              <span className="hidden sm:inline">Ruang kerja CRM</span>
-              <ArrowUpRight size={15} aria-hidden="true" className="sm:hidden" />
-            </Link>
-            <button
-              type="button"
-              disabled={loggingOut}
-              onClick={() => logout()}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-300 px-3 text-sm font-semibold text-stone-700 transition-colors hover:bg-cream disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest ${focus}`}
-            >
-              <LogOut size={18} aria-hidden="true" />
-              <span className="hidden sm:inline">{loggingOut ? "Sedang keluar…" : "Keluar"}</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main id="tiket-workspace" tabIndex={-1} className="outline-none">
-        <section className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8" aria-busy={refreshing}>
+    <CrmShell view="tiket" onLogout={logout} loggingOut={loggingOut}>
+      <section className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8" aria-busy={refreshing}>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="text-sm font-medium text-bamboo">Panel penjualan tiket</p>
@@ -267,15 +256,27 @@ export default function TicketApp({
                 Pantau pesanan, periksa pembayaran, dan tangani pesanan yang perlu ditinjau.
               </p>
             </div>
-            <button
-              type="button"
-              disabled={refreshing}
-              onClick={() => load(filter, appliedSearch)}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-forest px-4 text-sm font-semibold text-white transition-colors hover:bg-forest-light disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 ${focus}`}
-            >
-              <RefreshCw size={17} aria-hidden="true" className={refreshing ? "motion-safe:animate-spin" : undefined} />
-              {refreshing ? "Memuat…" : "Muat ulang"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={syncing || refreshing}
+                onClick={syncAll}
+                className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-700 transition-colors hover:bg-stone-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest ${focus}`}
+                title="Sinkronkan status pesanan yang masih menunggu bayar langsung dari Midtrans"
+              >
+                <CreditCard size={17} aria-hidden="true" className={syncing ? "motion-safe:animate-spin" : undefined} />
+                {syncing ? "Menyinkronkan…" : "Sync Midtrans"}
+              </button>
+              <button
+                type="button"
+                disabled={refreshing || syncing}
+                onClick={() => load(filter, appliedSearch)}
+                className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-forest px-4 text-sm font-semibold text-white transition-colors hover:bg-forest-light disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 ${focus}`}
+              >
+                <RefreshCw size={17} aria-hidden="true" className={refreshing ? "motion-safe:animate-spin" : undefined} />
+                {refreshing ? "Memuat…" : "Muat ulang"}
+              </button>
+            </div>
           </div>
 
           {summary && (
@@ -306,35 +307,99 @@ export default function TicketApp({
           )}
 
           {summary && (
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <div className="rounded-2xl border border-stone-200 bg-forest p-4 text-white">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/60">Total lunas</p>
-                <p className="mt-1.5 text-xl font-bold tabular-nums">{rupiah(summary.paidTotal)}</p>
-                <p className="mt-0.5 text-xs text-white/65">Nominal pesanan berstatus lunas</p>
+            <div className="mt-6 rounded-3xl border border-[#d4e0d7] bg-white p-6 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#e8ece9] pb-5">
+                <div className="flex items-center gap-3.5">
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#1f4d36] text-white shadow-xs">
+                    <CreditCard size={22} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-serif-ticket text-xl sm:text-2xl font-bold text-[#1f4d36]">
+                        Saldo &amp; Rekapitulasi Pembayaran (Midtrans)
+                      </h2>
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                        <span className="size-1.5 rounded-full bg-emerald-500" />
+                        Settlement Aktif
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-stone-500">
+                      Saldo dari transaksi lunas (settled) yang siap dicairkan ke rekening bank terdaftar.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href="https://dashboard.midtrans.com/beta/balance"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-4 text-xs font-bold text-stone-700 shadow-2xs hover:bg-stone-50 transition-colors"
+                  >
+                    Buka Midtrans Balance <ExternalLink size={13} />
+                  </a>
+                </div>
               </div>
-              <div className="rounded-2xl border border-stone-200 bg-white p-4">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-400">Perlu review</p>
-                <p className="mt-1.5 text-xl font-bold tabular-nums text-stone-900">{rupiah(summary.reviewTotal)}</p>
-                <p className="mt-0.5 text-xs text-stone-500">Nominal yang perlu diverifikasi</p>
+
+              {/* Financial cards grid */}
+              <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5">
+                  <div className="flex items-center justify-between text-xs font-bold text-emerald-800">
+                    <span>SALDO TERVERIFIKASI (GROSS)</span>
+                    <BadgeCheck size={16} className="text-emerald-600" />
+                  </div>
+                  <p className="mt-2 font-serif-ticket text-3xl font-bold text-[#1f4d36] tabular-nums">
+                    {rupiah(summary.paidTotal)}
+                  </p>
+                  <p className="mt-1 text-xs text-emerald-700">
+                    {summary.counts.PAID} transaksi lunas
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-stone-200 bg-[#f8faf8] p-5">
+                  <div className="flex items-center justify-between text-xs font-bold text-stone-600">
+                    <span>ESTIMASI BERSIH PENARIKAN (NETT)</span>
+                    <span className="text-[10px] rounded-md bg-stone-200 px-1.5 py-0.5 text-stone-700">Est. 99.3%</span>
+                  </div>
+                  <p className="mt-2 font-serif-ticket text-3xl font-bold text-stone-900 tabular-nums">
+                    {rupiah(summary.netSettlementEstimate)}
+                  </p>
+                  <p className="mt-1 text-xs text-stone-500">
+                    Setelah estimasi MDR Midtrans (~0.7%)
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-5">
+                  <div className="flex items-center justify-between text-xs font-bold text-amber-800">
+                    <span>TRANSAKSI MENUNGGU BAYAR</span>
+                    <CalendarClock size={16} className="text-amber-600" />
+                  </div>
+                  <p className="mt-2 font-serif-ticket text-3xl font-bold text-amber-900 tabular-nums">
+                    {rupiah(summary.pendingTotal)}
+                  </p>
+                  <p className="mt-1 text-xs text-amber-700">
+                    {summary.counts.PENDING} pesanan ditahan sementara
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-stone-200 bg-white p-5">
+                  <div className="flex items-center justify-between text-xs font-bold text-stone-600">
+                    <span>E-TIKET TERBIT &amp; CHECK-IN</span>
+                    <Ticket size={16} className="text-[#1f4d36]" />
+                  </div>
+                  <p className="mt-2 font-serif-ticket text-3xl font-bold text-stone-900 tabular-nums">
+                    {summary.tickets.ISSUED.toLocaleString("id-ID")}
+                  </p>
+                  <p className="mt-1 text-xs text-stone-500">
+                    {summary.tickets.USED.toLocaleString("id-ID")} dipakai · {summary.tickets.CANCELLED.toLocaleString("id-ID")} batal
+                  </p>
+                </div>
               </div>
-              <div className="rounded-2xl border border-stone-200 bg-white p-4">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-400">Tiket aktif</p>
-                <p className="mt-1.5 text-xl font-bold tabular-nums text-stone-900">
-                  {summary.tickets.ISSUED.toLocaleString("id-ID")}
-                </p>
-                <p className="mt-0.5 text-xs text-stone-500">
-                  {summary.tickets.USED.toLocaleString("id-ID")} dipakai ·{" "}
-                  {summary.tickets.CANCELLED.toLocaleString("id-ID")} dibatalkan
-                </p>
-              </div>
-              <div className="rounded-2xl border border-stone-200 bg-white p-4">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-400">Pembatalan/refund</p>
-                <p className="mt-1.5 text-xl font-bold tabular-nums text-stone-900">
-                  {(summary.counts.CANCELLED + summary.counts.REFUNDED).toLocaleString("id-ID")}
-                </p>
-                <p className="mt-0.5 text-xs text-stone-500">
-                  {summary.counts.CANCELLED.toLocaleString("id-ID")} dibatalkan ·{" "}
-                  {summary.counts.REFUNDED.toLocaleString("id-ID")} refund
+
+              {/* Bottom guide note */}
+              <div className="mt-5 pt-4 border-t border-[#f0f3f1] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-stone-500">
+                <p>
+                  💡 <strong>Jadwal Pencairan Dana:</strong> Minimum penarikan Midtrans adalah <strong>Rp 10.000</strong>. Anda dapat mengaktifkan <em>Automatic Withdrawal</em> di portal Midtrans agar saldo langsung ditransfer ke rekening bank resmi secara otomatis setiap hari.
                 </p>
               </div>
             </div>
@@ -465,7 +530,6 @@ export default function TicketApp({
             pesanan dibuat.
           </p>
         </section>
-      </main>
 
       {opened && (
         <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label={`Detail pesanan ${opened.orderNumber}`}>
@@ -613,7 +677,9 @@ export default function TicketApp({
               </section>
 
               <section className="space-y-2 border-t border-stone-200 pt-4">
-                {(opened.status === "PENDING" || opened.status === "PAYMENT_REVIEW" || opened.status === "PAID") ? (
+                {readOnly ? (
+                  <p className="text-xs leading-relaxed text-stone-500">Mode pemantauan: aksi pembayaran dan kedaluwarsa dinonaktifkan.</p>
+                ) : (opened.status === "PENDING" || opened.status === "PAYMENT_REVIEW" || opened.status === "PAID") ? (
                   <button
                     type="button"
                     disabled={busyOrder === opened.orderNumber}
@@ -630,7 +696,7 @@ export default function TicketApp({
                       : "Status akhir pesanan; perubahan dikuasai pembayaran refund Midtrans."}
                   </p>
                 )}
-                {opened.status === "PENDING" && new Date(opened.expiresAt) <= new Date() && (
+                {!readOnly && opened.status === "PENDING" && new Date(opened.expiresAt) <= new Date() && (
                   <button
                     type="button"
                     disabled={busyOrder === opened.orderNumber}
@@ -645,6 +711,6 @@ export default function TicketApp({
           </aside>
         </div>
       )}
-    </div>
+    </CrmShell>
   );
 }

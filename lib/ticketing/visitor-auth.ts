@@ -23,8 +23,16 @@ export async function checkPassword(password: string, encoded: string) {
 }
 export async function visitorSession(db: PrismaClient, token?: string) {
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
-  const session = await db.visitorSession.findUnique({ where: { tokenHash: digest(token) }, include: { visitor: { select: { id: true, name: true, email: true, emailVerifiedAt: true } } } });
-  return session && session.expiresAt > new Date() ? session : null;
+  try {
+    const session = await db.visitorSession.findUnique({
+      where: { tokenHash: digest(token) },
+      include: { visitor: { select: { id: true, name: true, email: true, phone: true, emailVerifiedAt: true, phoneVerifiedAt: true } } },
+    });
+    return session && session.expiresAt > new Date() ? session : null;
+  } catch (error) {
+    console.warn("visitorSession DB tidak dapat dijangkau:", error instanceof Error ? error.message : error);
+    return null;
+  }
 }
 export async function createVisitorSession(db: PrismaClient, visitorId: string) {
   const token = randomBytes(32).toString("hex");

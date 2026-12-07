@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import Link from "next/link";
 import {
   ArrowDown,
   ArrowUpRight,
@@ -9,9 +10,11 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock3,
+  ExternalLink,
   MessageSquareText,
   RefreshCw,
   Sprout,
+  Ticket,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -21,6 +24,7 @@ import {
   type DashboardFilter,
 } from "@/lib/crm/dashboard";
 import type { Lead } from "@/lib/crm/types";
+import type { StaffSummary } from "@/lib/ticketing/staff";
 
 const focus =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2";
@@ -45,6 +49,14 @@ function activityTime(at: string, today: string) {
   return `${day === today ? "Hari ini" : formatDay(day)} · ${time} WIB`;
 }
 
+function formatRupiah(value: number) {
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
 export default function CrmDashboard({
   leads,
   today,
@@ -54,6 +66,7 @@ export default function CrmDashboard({
   onAdd,
   onSelect,
   onViewLeads,
+  ticketSummary,
 }: {
   leads: Lead[];
   today: string;
@@ -63,6 +76,7 @@ export default function CrmDashboard({
   onAdd: () => void;
   onSelect: (id: number) => void;
   onViewLeads: (filter: DashboardFilter) => void;
+  ticketSummary?: StaffSummary | null;
 }) {
   const data = useMemo(() => buildDashboard(leads, today), [leads, today]);
   const cards = [
@@ -178,6 +192,99 @@ export default function CrmDashboard({
             Angka tindak lanjut menghitung tugas, bukan jumlah kontak. Semua
             tanggal mengikuti WIB.
           </p>
+
+          {/* Saldo & Rekapitulasi Tiket (Midtrans) */}
+          {ticketSummary && (
+            <div className="mt-5 rounded-3xl border border-[#d4e0d7] bg-white p-5 sm:p-6 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#e8ece9] pb-4">
+                <div className="flex items-center gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-forest text-white">
+                    <Ticket size={20} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-base font-bold text-forest">
+                        Saldo &amp; Penjualan Tiket (Midtrans)
+                      </h2>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                        <span className="size-1.5 rounded-full bg-emerald-500" />
+                        Live Settlement
+                      </span>
+                    </div>
+                    <p className="text-xs text-stone-500">
+                      Akumulasi transaksi pembayaran tiket pengunjung yang terverifikasi.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href="https://dashboard.midtrans.com/beta/balance"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+                  >
+                    Buka Midtrans Balance <ExternalLink size={12} />
+                  </a>
+                  <Link
+                    href="/admin/tiket"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-forest px-3 text-xs font-semibold text-white hover:bg-forest-light"
+                  >
+                    Kelola Tiket <ArrowUpRight size={13} />
+                  </Link>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                    Saldo Transaksi Lunas
+                  </p>
+                  <p className="mt-1 font-serif-ticket text-2xl font-bold text-[#1f4d36] tabular-nums">
+                    {formatRupiah(ticketSummary.paidTotal)}
+                  </p>
+                  <p className="text-[11px] text-emerald-700 mt-0.5">
+                    {ticketSummary.counts.PAID} transaksi selesai
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-stone-200 bg-[#f8faf8] p-4">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-stone-600">
+                    Estimasi Saldo Bersih
+                  </p>
+                  <p className="mt-1 font-serif-ticket text-2xl font-bold text-stone-900 tabular-nums">
+                    {formatRupiah(ticketSummary.netSettlementEstimate)}
+                  </p>
+                  <p className="text-[11px] text-stone-500 mt-0.5">
+                    Setelah estimasi MDR Midtrans
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                    Menunggu Pembayaran
+                  </p>
+                  <p className="mt-1 font-serif-ticket text-2xl font-bold text-amber-900 tabular-nums">
+                    {formatRupiah(ticketSummary.pendingTotal)}
+                  </p>
+                  <p className="text-[11px] text-amber-700 mt-0.5">
+                    {ticketSummary.counts.PENDING} pesanan pending
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-stone-200 bg-white p-4">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-stone-600">
+                    E-Tiket Diterbitkan
+                  </p>
+                  <p className="mt-1 font-serif-ticket text-2xl font-bold text-stone-900 tabular-nums">
+                    {ticketSummary.tickets.ISSUED.toLocaleString("id-ID")} Tiket
+                  </p>
+                  <p className="text-[11px] text-stone-500 mt-0.5">
+                    {ticketSummary.tickets.USED} sudah check-in di gerbang
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {leads.length === 0 ? (
             <div className="mt-5 rounded-2xl border border-stone-200 bg-white p-6 sm:p-8">

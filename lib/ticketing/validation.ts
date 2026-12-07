@@ -32,6 +32,25 @@ export const notificationSchema = z.object({
   signature_key: z.string().regex(/^[a-fA-F0-9]{128}$/),
 });
 
+export const qrisChargeSchema = z.object({
+  status_code: z.enum(["200", "201"]),
+  transaction_id: z.string().min(1).max(100),
+  order_id: orderNumberSchema,
+  gross_amount: z.string().regex(/^\d{1,10}(?:\.00)?$/),
+  payment_type: z.literal("qris"),
+  transaction_status: z.enum(["pending", "settlement", "capture"]),
+  fraud_status: z.enum(["accept", "challenge", "deny"]).optional(),
+  currency: z.literal("IDR").optional(),
+  qr_string: z.string().min(1).max(4096).optional(),
+  actions: z.array(z.object({
+    name: z.string().min(1).max(100),
+    method: z.string().min(1).max(10),
+    url: z.string().min(1).max(2048),
+  })).max(10).optional(),
+}).passthrough();
+
+export type QrisCharge = z.infer<typeof qrisChargeSchema>;
+
 export const providerStatusSchema = z.object({
   order_id: orderNumberSchema,
   transaction_id: z.string().min(1).max(100),

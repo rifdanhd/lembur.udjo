@@ -38,7 +38,9 @@ export type StaffOrder = {
 export type StaffSummary = {
   counts: Record<StaffOrderStatus, number>;
   paidTotal: number;
+  pendingTotal: number;
   reviewTotal: number;
+  netSettlementEstimate: number;
   tickets: { ISSUED: number; USED: number; CANCELLED: number };
 };
 
@@ -146,17 +148,20 @@ export async function staffSummary(db: PrismaClient): Promise<StaffSummary> {
   ]);
   const counts = emptyCount();
   let paidTotal = 0;
+  let pendingTotal = 0;
   let reviewTotal = 0;
   for (const row of orders) {
     counts[row.status] = row._count._all;
     if (row.status === "PAID") paidTotal = row._sum.totalAmount || 0;
+    if (row.status === "PENDING") pendingTotal = row._sum.totalAmount || 0;
     if (row.status === "PAYMENT_REVIEW") reviewTotal = row._sum.totalAmount || 0;
   }
+  const netSettlementEstimate = Math.max(0, Math.round(paidTotal * 0.993));
   const ticketCounts = { ISSUED: 0, USED: 0, CANCELLED: 0 };
   for (const row of tickets) {
     if (row.status in ticketCounts) ticketCounts[row.status as keyof typeof ticketCounts] = row._count._all;
   }
-  return { counts, paidTotal, reviewTotal, tickets: ticketCounts };
+  return { counts, paidTotal, pendingTotal, reviewTotal, netSettlementEstimate, tickets: ticketCounts };
 }
 
 export function ticketingForStaff() {

@@ -9,6 +9,7 @@ datasource db {
 
 enum AdminRole {
   ADMIN
+  MONITOR
   STAFF
 }
 
@@ -169,14 +170,29 @@ model VisitorAccount {
   id           String @id @default(cuid())
   name         String
   email        String @unique
+  phone        String? @unique
   passwordHash String?
   googleSubject String? @unique
   emailVerifiedAt DateTime?
+  phoneVerifiedAt DateTime?
   resets PasswordReset[]
   sessions     VisitorSession[]
   orders       Order[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model PhoneOtp {
+  id          String    @id @default(cuid())
+  phone       String
+  codeHash    String
+  expiresAt   DateTime
+  attempts    Int       @default(0)
+  consumedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([phone, createdAt])
+  @@index([expiresAt])
 }
 
 model PasswordReset {

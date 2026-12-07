@@ -34,6 +34,8 @@ const messages: Record<string, string> = {
   LOGIN_REQUIRED: "Silakan masuk untuk mengakses akun dan pesanan.",
   REGISTRATION_UNAVAILABLE: "Email ini tidak dapat didaftarkan. Silakan masuk atau hubungi bantuan.",
   AUTH_INPUT_INVALID: "Periksa data akun. Saat mendaftar, gunakan nama minimal 2 karakter, email yang valid, dan kata sandi minimal 12 karakter.",
+  OTP_INVALID_OR_EXPIRED: "Kode OTP tidak valid atau sudah kedaluwarsa.",
+  OTP_TOO_MANY_ATTEMPTS: "Terlalu banyak percobaan OTP. Coba lagi nanti.",
 };
 
 export function failure(error: unknown) {

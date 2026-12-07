@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { unauthorized } from "@/lib/crm/auth";
-import { isTicketAdmin } from "@/lib/ticketing/admin-access";
+import { isTicketAdmin, isTicketMonitor } from "@/lib/ticketing/admin-access";
 import { BookingError, requireSameOrigin, boundedJson } from "@/lib/ticketing/security";
 import { json } from "@/lib/ticketing/http";
 import { ticketingDb } from "@/lib/ticketing/db";
@@ -13,11 +13,11 @@ import {
 
 export const runtime = "nodejs";
 
-const actionSchema = { refresh: true, expire: true } as const;
+const actionSchema = { refresh: true, expire: true, "sync-all": true } as const;
 
 export async function GET(request: NextRequest) {
   try {
-    if (!(await isTicketAdmin())) return unauthorized();
+    if (!(await isTicketMonitor())) return unauthorized();
     const db = ticketingDb();
     const params = request.nextUrl.searchParams;
     const [orders, summary] = await Promise.all([
@@ -41,9 +41,39 @@ export async function POST(request: NextRequest) {
     if (!body) throw new BookingError("INVALID_INPUT");
     const action = typeof body.action === "string" ? body.action : "";
     if (!(action in actionSchema)) throw new BookingError("INVALID_INPUT");
+    const db = ticketingDb();
+
+    if (action === "sync-all") {
+      const pendingOrders = await db.order.findMany({
+        where: { status: "PENDING", expiresAt: { gt: new Date() } },
+        select: { orderNumber: true },
+        take: 25,
+      });
+
+      const provider = midtransProvider();
+      let updatedCount = 0;
+
+      for (const order of pendingOrders) {
+        try {
+          const status = await provider.status(order.orderNumber);
+          if (status && (status.transaction_status === "settlement" || status.transaction_status === "capture")) {
+            await applyPaymentStatus(db, status);
+            updatedCount++;
+          }
+        } catch (err) {
+          console.error(`Gagal sync status order ${order.orderNumber}:`, err);
+        }
+      }
+
+      return json({
+        message: `Sinkronisasi selesai. ${updatedCount} pesanan berhasil diselesaikan.`,
+        updatedCount,
+        summary: await staffSummary(db),
+      });
+    }
+
     const number = orderNumberSchema.safeParse(body.orderNumber);
     if (!number.success) throw new BookingError("NOT_FOUND", 404);
-    const db = ticketingDb();
 
     if (action === "refresh") {
       const status = await midtransProvider().status(number.data);
