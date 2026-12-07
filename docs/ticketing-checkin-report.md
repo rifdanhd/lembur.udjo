@@ -90,3 +90,18 @@ Tanggal: 2026-12-07 · Branch: `feat/lup-booking-platform` · Lingkup: lokal (ta
   `tests/ticketing-orders.test.ts` (pembersihan tabel baru pada reset).
 - Artefak lokal `.local/` dan `.next-auth-build/` tidak di-commit; perubahan evidence tes dikembalikan
   ke kondisi sebelumnya.
+
+## Uji browser pra-publikasi (Playwright, 2026-12-07)
+`node scripts/ticketing-local.mjs offline-browser` dijalankan pada harness lokal (PostgreSQL 55432,
+Next dev 3001, Chromium headless) dan **lulus 4/4**:
+- `ADMIN-TOKEN` — panel admin membuat pembagian tanpa perangkat dan menampilkan token 64 karakter sekali;
+- `GATE-MANIFEST` — perangkat gate mengunduh 1 tiket dan pembagian terikat ke profil browser itu;
+- `GATE-OFFLINE` — jaringan dimatikan (`context.setOffline(true)`), pindaian masuk antrean
+  `localStorage` dan **tidak ada** check-in yang mencapai server;
+- `GATE-SYNC` — jaringan kembali, tombol sinkron mengirim antrean: tiket `USED`, gelang tercatat,
+  satu peristiwa `APPLIED`, tanpa duplikat.
+
+Bukti tangkapan layar di `.local/checkin-offline/` (artefak lokal, tidak di-commit). Temuan sampingan:
+klik sebelum hidrasi React pernah mengirim form login sebagai GET sehingga kata sandi masuk ke URL;
+form kini memakai `method="post"` sebagai fallback aman sebelum JavaScript aktif.
+Aturan operasional petugas: `docs/ticketing-checkin-operations.md`.

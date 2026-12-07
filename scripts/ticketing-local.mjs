@@ -52,6 +52,7 @@ if (action === 'up') {
   else if (action === 'capacity') command = [process.execPath, ['--conditions=react-server', '--import', 'tsx', '--test', '--test-concurrency=1', 'tests/ticketing-capacity.test.ts']];
   else if (action === 'seed-schedules') command = [process.execPath, ['--import', 'tsx', 'scripts/ticketing-seed-schedules.mjs', ...process.argv.slice(3)]];
   else if (action === 'browser') command = [process.execPath, ['--import', 'tsx', 'scripts/test-ticketing-auth-browser.mjs']];
+  else if (action === 'offline-browser') command = [process.execPath, ['--import', 'tsx', 'scripts/test-offline-checkin-browser.mjs']];
   else if (action === 'cleanup') command = [process.execPath, ['--import', 'tsx', 'scripts/ticketing-auth-cleanup.mjs']];
   else if (action === 'user') command = [process.execPath, ['--import', 'tsx', 'scripts/ticketing-user.mjs', ...process.argv.slice(3)]];
   else throw Error('Gunakan: up, down, migrate, dev, build, test, browser, cleanup, user.');
