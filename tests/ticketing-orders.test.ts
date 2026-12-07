@@ -104,6 +104,32 @@ test("valid signature with forged success cannot override provider pending; bad 
   assert.equal((await receipt(db, order.orderNumber)).status, "PENDING");
   await assert.rejects(processNotification(db, { ...body, signature_key: "0".repeat(128) }, key, provider), isError("INVALID_SIGNATURE"));
   assert.equal(calls, 1);
+  assert.equal(await db.ticket.count(), 0);
+  assert.equal((await receipt(db, order.orderNumber)).status, "PENDING");
+});
+
+test("webhook amount mismatch is rejected before the status API and never issues tickets", async () => {
+  const order = await reserveOrder(db, input());
+  const key = "sandbox-server-key";
+  const body = { ...status(order), gross_amount: `${order.totalAmount + 1}.00`, signature_key: "" };
+  body.signature_key = createHash("sha512").update(body.order_id + body.status_code + body.gross_amount + key).digest("hex");
+  let calls = 0;
+  const provider: CheckoutProvider = { async create() { return "unused"; }, async status() { calls++; return status(order); } };
+  await assert.rejects(processNotification(db, body, key, provider), isError("AMOUNT_MISMATCH"));
+  assert.equal(calls, 0);
+  assert.equal(await db.ticket.count(), 0);
+});
+
+test("reading order status never issues tickets; only verified payment does", async () => {
+  const order = await reserveOrder(db, input(2));
+  for (let i = 0; i < 3; i++) {
+    const current = await receipt(db, order.orderNumber);
+    assert.equal(current.status, "PENDING");
+    assert.equal(current.tickets.length, 0);
+  }
+  assert.equal(await db.ticket.count(), 0);
+  await applyPaymentStatus(db, status(order));
+  assert.equal((await receipt(db, order.orderNumber)).tickets.length, 2);
 });
 
 test("wrong amount and challenged capture cannot issue tickets", async () => {
@@ -366,6 +392,7 @@ test("email outbox is committed once per booking/payment/ticket event and disabl
   const emails = await db.emailDelivery.findMany({ orderBy: { kind: "asc" } });
   assert.deepEqual(emails.map(email => email.kind), ["PAYMENT", "RESERVATION", "TICKETS"]);
   assert.ok(emails.every(email => email.recipient === data.customer.email && email.text.includes(order.orderNumber) && email.text.includes("SIMULASI SANDBOX")));
+  assert.ok(emails.every(email => email.text.includes(`/pesanan/${order.orderNumber}`) && email.text.includes("/tiket-saya")));
   assert.ok(emails.every(email => !email.text.includes("LUP1:") && !email.text.includes("qrToken")));
 });
 
