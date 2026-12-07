@@ -221,7 +221,8 @@ test("disabled and unconfigured product sessions cannot bypass checkout, includi
 });
 
 test("earliest available day skips sold out dates; unavailable days have no invented price; WIB boundary", async () => {
-  await db.schedule.update({ where: { id: scheduleId }, data: { sold: 5 } });
+  const blocked = await db.schedule.findUniqueOrThrow({ where: { id: scheduleId } });
+  await db.capacityUsage.upsert({ where: { day_dimension_refId: { day: blocked.date.toISOString().slice(0, 10), dimension: "SCHEDULE", refId: scheduleId } }, create: { day: blocked.date.toISOString().slice(0, 10), dimension: "SCHEDULE", refId: scheduleId, sold: 5 }, update: { sold: 5 } });
   const second = await db.schedule.create({ data: { date: new Date(Date.now() + 3 * 86400000), session: "10:00", capacity: 3 } });
   const result = await catalog(db, true);
   const days = bookingDates(result, productId);

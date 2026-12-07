@@ -35,7 +35,7 @@ try {
   started = true;
   run(join(bin, "createdb"), ["-h", "127.0.0.1", "-p", String(port), "-U", user, "ticketing_phase2_test"]);
   run(process.execPath, ["node_modules/prisma/build/index.js", "migrate", "deploy"]);
-  const tests = run(process.execPath, ["--import", "tsx", "--test", "--test-reporter=tap", "tests/ticketing-security.test.ts", "tests/ticketing-orders.test.ts", "tests/subdomain-routing.test.ts"], { stdio: "pipe" });
+  const tests = run(process.execPath, ["--import", "tsx", "--test", "--test-reporter=tap", "tests/ticketing-security.test.ts", "tests/ticketing-orders.test.ts", "tests/ticketing-cart.test.ts", "tests/subdomain-routing.test.ts"], { stdio: "pipe" });
   process.exitCode = tests.status ?? 1;
 } catch (error) {
   console.error(error.message);

@@ -2,27 +2,51 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, ShoppingBag, Trash2, Clock3, CheckCircle2 } from "lucide-react";
-import { categories, catalogCategories, categoryProducts, categoryBySlug, cartSchema, type CartLine } from "@/lib/ticketing/portal-data";
+import { categories, catalogCategories, categoryProducts, categoryBySlug, type CartLine } from "@/lib/ticketing/portal-data";
 import { type Catalog, type Receipt, rupiah } from "@/lib/ticketing/types";
-import { CART_KEY, CART_EVENT } from "./PortalChrome";
+import { CART_EVENT } from "./PortalChrome";
 import { DateBookingSelector } from "./DateBookingSelector";
 import { bookingDates, jakartaDate, pricedSessions, selectedPrice } from "@/lib/ticketing/availability";
 
 const field = "mt-2 min-h-12 w-full rounded-xl border border-forest/20 bg-white px-4 py-3 text-sm outline-none focus:border-forest focus:ring-2 focus:ring-forest/10 disabled:bg-stone-100";
 const primary = "inline-flex min-h-12 items-center justify-center gap-2 text-center rounded-full bg-forest px-6 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40";
-function subscribe(callback: () => void) { window.addEventListener(CART_EVENT, callback); window.addEventListener("storage", callback); return () => { window.removeEventListener(CART_EVENT, callback); window.removeEventListener("storage", callback); }; }
-function snapshot() { try { return localStorage.getItem(CART_KEY) || "[]"; } catch { return "[]"; } }
-function useCart() {
-  const raw = useSyncExternalStore(subscribe, snapshot, () => "[]");
-  return useMemo(() => { try { const parsed = cartSchema.safeParse(JSON.parse(raw)); return parsed.success ? parsed.data : []; } catch { return []; } }, [raw]);
+const cartMessages: Record<string, string> = {
+  CART_LIMIT: "Maksimal 20 pengunjung dan 10 pilihan per keranjang.",
+  QUOTA_FULL: "Kuota sesi ini sudah habis. Pilih jadwal lain.",
+  SCHEDULE_UNAVAILABLE: "Jadwal ini sudah tidak tersedia.",
+  CART_EXPIRED: "Keranjang sudah kedaluwarsa. Tambahkan tiket kembali.",
+  CART_MISMATCH: "Isi keranjang berubah. Muat ulang halaman lalu coba lagi.",
+  CART_MULTI_SESSION: "Satu pesanan hanya dapat berisi satu sesi.",
+  CART_FORBIDDEN: "Keranjang ini milik akun lain.",
+  PRODUCT_UNAVAILABLE: "Jenis tiket ini sudah tidak dijual.",
+  DATE_CLOSED: "Tanggal ini ditutup untuk kunjungan.",
+  DATE_WEEKDAY_DISABLED: "Tanggal ini tidak dibuka untuk tiket tersebut.",
+};
+function cartError(code: unknown) { return typeof code === "string" ? cartMessages[code] || "Keranjang belum dapat diperbarui." : "Keranjang belum dapat diperbarui."; }
+async function cartRequest(method: "POST" | "DELETE", body: Record<string, unknown>) {
+  const response = await fetch("/api/ticketing/cart", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(cartError(data.error));
+  window.dispatchEvent(new Event(CART_EVENT));
+  return data as { lines: CartLine[]; count: number; expiresAt: string };
 }
-function storeCart(lines: CartLine[]) {
-  const parsed = cartSchema.safeParse(lines);
-  if (!parsed.success) throw new Error("Maksimal 20 pengunjung dan 10 pilihan per keranjang.");
-  try { localStorage.setItem(CART_KEY, JSON.stringify(parsed.data)); window.dispatchEvent(new Event(CART_EVENT)); }
-  catch { throw new Error("Penyimpanan browser belum tersedia. Aktifkan penyimpanan untuk menggunakan keranjang."); }
+function useCart() {
+  const [lines, setLines] = useState<CartLine[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [expiresAt, setExpiresAt] = useState("");
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/ticketing/cart", { cache: "no-store", signal: controller.signal })
+      .then(response => response.ok ? response.json() : { lines: [], expiresAt: "" })
+      .then(data => { if (!controller.signal.aborted) { setLines(Array.isArray(data.lines) ? data.lines : []); setExpiresAt(data.expiresAt || ""); setLoading(false); } })
+      .catch(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [version]);
+  useEffect(() => { const bump = () => setVersion(value => value + 1); window.addEventListener(CART_EVENT, bump); return () => window.removeEventListener(CART_EVENT, bump); }, []);
+  return { lines, loading, expiresAt };
 }
 const dateLabel = (value: string) => new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "Asia/Jakarta" }).format(new Date(`${value}T00:00:00+07:00`));
 
@@ -57,14 +81,13 @@ export function SelectTicket({ category, catalog: initialCatalog, initialProduct
   const [quantity, setQuantity] = useState(1);
   const [error, setError] = useState("");
   const [added, setAdded] = useState(false);
-  const lines = useCart();
   const today = jakartaDate();
   const dates = bookingDates(catalog, productId, today);
   const selectedDate = dates.some(day => day.date === date && day.status === "available") ? date : dates.find(day => day.status === "available")?.date || "";
   const sessions = pricedSessions(catalog, productId, selectedDate).filter(item => item.date === selectedDate);
   const chosenSession = sessions.find(item => item.id === scheduleId && item.available > 0) || sessions.find(item => item.available > 0);
   const actualScheduleId = chosenSession?.id || "";
-  function add(event: FormEvent<HTMLFormElement>) {
+  async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setAdded(false);
     const schedule = chosenSession;
     if (!example && (loading || loadError)) { setError("Tunggu harga dan jadwal terbaru sebelum melanjutkan."); return; }
@@ -73,12 +96,11 @@ export function SelectTicket({ category, catalog: initialCatalog, initialProduct
     const selectedDate = example ? date : schedule!.date;
     const selectedSession = example ? session : schedule!.session;
     if (selectedDate < today) { setError("Pilih tanggal rencana hari ini atau setelahnya."); return; }
-    const id = `${info.slug}:${productId || "contoh"}:${selectedDate}:${actualScheduleId || selectedSession}`;
-    const existing = lines.find(line => line.id === id);
-    if (!example && schedule && quantity + (existing?.quantity || 0) > schedule.available) { setError("Jumlah di keranjang melebihi kuota sesi."); return; }
-    const line: CartLine = { id, category: info.slug, categoryName: info.name, date: selectedDate, session: selectedSession, quantity: quantity + (existing?.quantity || 0), example, ...(!example ? { productId, scheduleId: actualScheduleId } : {}) };
-    try { storeCart([...lines.filter(item => item.id !== id), line]); setAdded(true); }
-    catch (err) { setError(err instanceof Error ? err.message : "Keranjang belum dapat diperbarui."); }
+    try {
+      if (example) await cartRequest("POST", { category: info.slug, categoryName: info.name, date: selectedDate, session: selectedSession, quantity, example: true, mode: "set" });
+      else await cartRequest("POST", { category: info.slug, categoryName: info.name, productId, scheduleId: actualScheduleId, quantity, mode: "add" });
+      setAdded(true);
+    } catch (err) { setError(err instanceof Error ? err.message : "Keranjang belum dapat diperbarui."); }
   }
   return <form onSubmit={add} className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,.7fr)]">
     <div className="min-w-0 space-y-6 rounded-2xl border border-forest/10 bg-white p-6 sm:p-8">
@@ -96,21 +118,29 @@ export function SelectTicket({ category, catalog: initialCatalog, initialProduct
 }
 
 export function CartContents({ summary = false }: { summary?: boolean }) {
-  const lines = useCart(); const [error, setError] = useState("");
-  function update(id: string, quantity: number) { try { storeCart(quantity ? lines.map(line => line.id === id ? { ...line, quantity } : line) : lines.filter(line => line.id !== id)); setError(""); } catch (err) { setError(err instanceof Error ? err.message : "Perubahan belum tersimpan."); } }
+  const { lines, loading } = useCart(); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+  async function change(line: CartLine, quantity: number) {
+    setBusy(true); setError("");
+    try {
+      if (quantity === 0) await cartRequest("DELETE", { lineKey: line.id });
+      else await cartRequest("POST", { category: line.category, categoryName: line.categoryName, productId: line.productId, scheduleId: line.scheduleId, date: line.date, session: line.session, quantity, example: line.example, mode: "set" });
+    } catch (err) { setError(err instanceof Error ? err.message : "Perubahan belum tersimpan."); }
+    finally { setBusy(false); }
+  }
+  if (loading) return <div className="rounded-2xl border border-forest/10 bg-white p-8 text-center text-sm text-stone-500 sm:p-12">Memuat keranjang…</div>;
   if (!lines.length) return <div className="rounded-2xl border border-forest/10 bg-white p-8 text-center sm:p-12"><ShoppingBag className="mx-auto text-forest/40" size={36} /><h2 className="mt-5 font-playfair text-2xl">Keranjang masih kosong</h2><p className="mt-3 text-sm leading-7 text-stone-500">Jelajahi kategori dan susun rencana kunjungan terlebih dahulu.</p><Link href="/order-tickets" className={`${primary} mt-6`}>Pilih kategori tiket <ArrowRight size={16} /></Link></div>;
-  return <div className="space-y-5"><div className="divide-y divide-forest/10 rounded-2xl border border-forest/10 bg-white px-5 sm:px-7">{lines.map(line => <article key={line.id} className="py-6"><div className="flex items-start justify-between gap-4"><div><p className="text-[10px] uppercase tracking-widest text-amber-800">{line.example ? "Contoh — belum resmi" : "Pilihan tiket"}</p><h2 className="mt-2 font-semibold">{line.categoryName || categoryBySlug(line.category)?.name || line.category}</h2><p className="mt-2 text-xs leading-6 text-stone-500">{dateLabel(line.date)} · {line.session}{line.example ? " (preferensi)" : " WIB"}</p></div>{!summary && <button type="button" onClick={() => update(line.id, 0)} aria-label={`Hapus ${line.categoryName || categoryBySlug(line.category)?.name || line.category}`} className="flex size-11 shrink-0 items-center justify-center rounded-full border border-forest/10"><Trash2 size={16} /></button>}</div><div className="mt-4 flex flex-wrap items-center justify-between gap-3">{summary ? <p className="text-sm">{line.quantity} pengunjung</p> : <label className="flex items-center gap-3 text-xs">Pengunjung<input type="number" min={1} max={20} value={line.quantity} aria-label={`Jumlah ${line.categoryName || categoryBySlug(line.category)?.name || line.category}`} onChange={e => { const value = Number(e.target.value); if (Number.isInteger(value) && value >= 1) update(line.id, value); }} className="min-h-11 w-20 rounded-lg border border-forest/20 px-3" /></label>}<p className="text-xs font-medium text-stone-500">{line.example ? "Harga belum diumumkan" : "Harga dihitung di checkout"}</p></div></article>)}</div>
-      <div className="rounded-2xl bg-forest p-6 text-white"><p className="text-sm font-semibold">{lines.reduce((sum, line) => sum + line.quantity, 0)} pengunjung dalam rencana</p><p className="mt-3 text-xs leading-6 text-white/70">Keranjang belum menahan kuota. Data contoh tidak dapat dibayar dan belum menjadi pesanan.</p>{!summary && <Link href="/checkout" className="mt-5 inline-flex min-h-12 items-center gap-3 rounded-full bg-white px-6 py-3 text-sm font-semibold text-forest">Lanjut ke checkout <ArrowRight size={16} /></Link>}</div>
+  return <div className="space-y-5"><div className="divide-y divide-forest/10 rounded-2xl border border-forest/10 bg-white px-5 sm:px-7">{lines.map(line => <article key={line.id} className="py-6"><div className="flex items-start justify-between gap-4"><div><p className="text-[10px] uppercase tracking-widest text-amber-800">{line.example ? "Contoh — belum resmi" : "Pilihan tiket"}</p><h2 className="mt-2 font-semibold">{line.categoryName || categoryBySlug(line.category)?.name || line.category}</h2><p className="mt-2 text-xs leading-6 text-stone-500">{dateLabel(line.date)} · {line.session}{line.example ? " (preferensi)" : " WIB"}</p></div>{!summary && <button type="button" onClick={() => change(line, 0)} disabled={busy} aria-label={`Hapus ${line.categoryName || categoryBySlug(line.category)?.name || line.category}`} className="flex size-11 shrink-0 items-center justify-center rounded-full border border-forest/10"><Trash2 size={16} /></button>}</div><div className="mt-4 flex flex-wrap items-center justify-between gap-3">{summary ? <p className="text-sm">{line.quantity} pengunjung</p> : <label className="flex items-center gap-3 text-xs">Pengunjung<input type="number" min={1} max={20} value={line.quantity} aria-label={`Jumlah ${line.categoryName || categoryBySlug(line.category)?.name || line.category}`} onChange={e => { const value = Number(e.target.value); if (Number.isInteger(value) && value >= 1) void change(line, value); }} className="min-h-11 w-20 rounded-lg border border-forest/20 px-3" disabled={busy} /></label>}<p className="text-xs font-medium text-stone-500">{line.example ? "Harga belum diumumkan" : "Harga dihitung di checkout"}</p></div></article>)}</div>
+      <div className="rounded-2xl bg-forest p-6 text-white"><p className="text-sm font-semibold">{lines.reduce((sum, line) => sum + line.quantity, 0)} pengunjung dalam rencana</p><p className="mt-3 text-xs leading-6 text-white/70">Kuota tiket resmi ditahan 15 menit sejak item masuk keranjang. Data contoh tidak menahan kuota dan tidak dapat dibayar.</p>{!summary && <Link href="/checkout" className="mt-5 inline-flex min-h-12 items-center gap-3 rounded-full bg-white px-6 py-3 text-sm font-semibold text-forest">Lanjut ke checkout <ArrowRight size={16} /></Link>}</div>
       {error && <p role="alert" className="text-sm text-red-800">{error}</p>}{!summary && <Link href="/order-tickets" className="inline-flex min-h-11 items-center text-sm underline">Tambahkan pilihan lain</Link>}
     </div>;
 }
 
 export function PortalCheckout({ visitor, catalog }: { visitor: { name: string; email: string }; catalog: Catalog }) {
   const router = useRouter();
-  const lines = useCart(); const [error, setError] = useState(""); const [busy, setBusy] = useState(false); const key = useRef<string | null>(null);
+  const { lines, loading } = useCart(); const [error, setError] = useState(""); const [busy, setBusy] = useState(false); const key = useRef<string | null>(null);
   const hasExample = lines.some(line => line.example);
   const stale = lines.some(line => !line.example && !pricedSessions(catalog, line.productId || "", line.date).some(schedule => schedule.id === line.scheduleId && schedule.session === line.session && schedule.available >= lines.filter(item => item.scheduleId === line.scheduleId).reduce((sum, item) => sum + item.quantity, 0)));
-  const official = lines.length > 0 && !hasExample && !stale;
+  const official = !loading && lines.length > 0 && !hasExample && !stale;
   const oneSession = new Set(lines.map(line => line.scheduleId)).size === 1;
   const canPay = official && oneSession && catalog.checkoutEnabled;
   const blockers = [
@@ -127,8 +157,8 @@ export function PortalCheckout({ visitor, catalog }: { visitor: { name: string; 
     const quantities = new Map<string, number>(); for (const line of lines) quantities.set(line.productId!, (quantities.get(line.productId!) || 0) + line.quantity);
     try {
       const response = await fetch("/api/ticketing/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestKey: key.current, scheduleId: lines[0].scheduleId, items: [...quantities].map(([productId, quantity]) => ({ productId, quantity })), customer: { name: form.get("name"), email: visitor.email, whatsapp: form.get("whatsapp") }, consent: form.get("consent") === "on" }) });
-      const data = await response.json(); if (!response.ok) throw new Error(data.error || "Pesanan belum dapat dibuat.");
-      storeCart([]); router.push(`/pesanan/${data.orderNumber}`);
+      const data = await response.json(); if (!response.ok) throw new Error(cartError(data.error));
+      window.dispatchEvent(new Event(CART_EVENT)); router.push(`/pesanan/${data.orderNumber}`);
     } catch (err) { setError(err instanceof Error ? err.message : "Layanan belum dapat dihubungi."); }
     finally { setBusy(false); }
   }

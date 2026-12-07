@@ -229,6 +229,9 @@ model Order {
   requestHash    String?
   visitorId     String?
   visitor       VisitorAccount? @relation(fields: [visitorId], references: [id], onDelete: Restrict)
+  // Capacity ledger hold transferred from the cart (or reserved directly).
+  capacityDay   String?
+  capacityDemands Json?
   items       OrderItem[]
   payments    Payment[]
   tickets     Ticket[]
@@ -253,6 +256,7 @@ model VisitorAccount {
   sessions     VisitorSession[]
   emailOtp     EmailVerificationOtp?
   orders       Order[]
+  carts        Cart[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
@@ -405,4 +409,45 @@ model EmailDelivery {
   updatedAt         DateTime @updatedAt
   @@index([state, nextAttemptAt])
   @@index([orderId])
+}
+
+// Server-side cart. Every official item holds capacity from the moment it is
+// added; the 15-minute window is fixed at cart creation and never extended by
+// reloading. Holds are released when an item is removed, the cart expires, or
+// the cart becomes an order.
+model Cart {
+  id        String     @id @default(cuid())
+  tokenHash String     @unique
+  visitorId String?
+  visitor   VisitorAccount? @relation(fields: [visitorId], references: [id], onDelete: SetNull)
+  expiresAt DateTime
+  items     CartItem[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([visitorId])
+  @@index([expiresAt])
+}
+
+model CartItem {
+  id           String    @id @default(cuid())
+  cartId       String
+  cart         Cart      @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  lineKey      String
+  example      Boolean   @default(false)
+  category     String
+  categoryName String?
+  productId    String?
+  scheduleId   String?
+  day          String?
+  date         String
+  session      String
+  quantity     Int
+  demands      Json?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([cartId, lineKey])
+  @@index([cartId])
+  @@index([scheduleId])
 }

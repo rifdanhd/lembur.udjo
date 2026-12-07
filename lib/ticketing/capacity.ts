@@ -3,9 +3,10 @@ import { BookingError } from "./security";
 import { jakartaDate } from "./availability";
 
 export type CapacityItem = { productId: string; quantity: number };
-export type CapacityRequest = { day: string; items: CapacityItem[]; visitType?: VisitType; institution?: string };
+export type CapacityRequest = { day: string; items: CapacityItem[]; visitType?: VisitType; institution?: string; scheduleId?: string };
 export type CapacityDemand = { dimension: CapacityDimension; refId: string; quantity: number };
 export type CapacityReservation = { day: string; demands: CapacityDemand[] };
+export type PreviousReservation = { day: string; demands: CapacityDemand[] };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_QUANTITY = 100_000;
@@ -26,7 +27,7 @@ export function normalizeInstitution(value?: string) {
 }
 
 // Rejects past dates, configured holidays, and weekday rules for the chosen products.
-export async function assertBookingDate(db: PrismaClient, day: string, products: { allowedWeekdays: number[] }[] = [], now = new Date()) {
+export async function assertBookingDate(db: PrismaClient | Prisma.TransactionClient, day: string, products: { allowedWeekdays: number[] }[] = [], now = new Date()) {
   const valid = normalizeDay(day);
   if (valid < jakartaDate(now)) throw new BookingError("DATE_PAST", 409);
   const closed = await db.closedDate.findUnique({ where: { date: dayValue(valid) }, select: { id: true } });
@@ -48,7 +49,8 @@ async function loadProducts(db: PrismaClient | Prisma.TransactionClient, ids: st
 
 // Expands items into per-dimension demands. A bundle adds its own BUNDLE demand
 // plus every component, so one exhausted component fails the whole bundle.
-export function expandDemands(products: Map<string, ProductShape>, items: CapacityItem[], visitType?: VisitType, institution?: string) {
+// When a schedule is supplied its capacity is tracked as the SCHEDULE dimension.
+export function expandDemands(products: Map<string, ProductShape>, items: CapacityItem[], visitType?: VisitType, institution?: string, scheduleId?: string) {
   const demands = new Map<string, CapacityDemand>();
   const add = (dimension: CapacityDimension, refId: string, quantity: number) => {
     const key = keyOf(dimension, refId);
@@ -79,6 +81,7 @@ export function expandDemands(products: Map<string, ProductShape>, items: Capaci
   if (visitType) add("VISIT_TYPE", visitType, total);
   const normalizedInstitution = normalizeInstitution(institution);
   if (normalizedInstitution) add("INSTITUTION", normalizedInstitution, total);
+  if (scheduleId) add("SCHEDULE", scheduleId, total);
   return [...demands.values()].sort((a, b) => keyOf(a.dimension, a.refId).localeCompare(keyOf(b.dimension, b.refId)));
 }
 
@@ -98,14 +101,11 @@ async function assertItems(products: Map<string, ProductShape>, items: CapacityI
   }
 }
 
-async function limitFor(tx: Prisma.TransactionClient, demand: CapacityDemand, day: string) {
-  const rows = await tx.capacityLimit.findMany({ where: { dimension: demand.dimension, refId: demand.refId, day: { in: [day, "*"] } }, select: { day: true, capacity: true } });
-  return rows.find(row => row.day === day)?.capacity ?? rows.find(row => row.day === "*")?.capacity ?? null;
-}
+export type PreparedCapacity = { day: string; demands: CapacityDemand[]; scheduleCapacity: number | null };
 
-// Reserves every dimension atomically. Lock order is sorted so concurrent
-// requests cannot deadlock; a single failure rolls the whole request back.
-export async function reserveCapacity(db: PrismaClient, request: CapacityRequest, now = new Date()): Promise<CapacityReservation> {
+// Validates a request and computes its demands. The result can be applied inside
+// an existing transaction (order creation) or through reserveCapacity.
+export async function prepareCapacity(db: PrismaClient | Prisma.TransactionClient, request: CapacityRequest, now = new Date()): Promise<PreparedCapacity> {
   const day = normalizeDay(request.day);
   const ids = request.items.map(item => item.productId).flatMap(id => [id]);
   const base = await loadProducts(db, ids);
@@ -115,31 +115,74 @@ export async function reserveCapacity(db: PrismaClient, request: CapacityRequest
   const products = await loadProducts(db, [...new Set(ids)]);
   await assertBookingDate(db, day, [...products.values()], now);
   await assertItems(products, request.items, day);
-  const demands = expandDemands(products, request.items, request.visitType, request.institution);
-  return db.$transaction(async tx => {
-    for (const demand of demands) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${keyOf(demand.dimension, demand.refId) + "@" + day}, 0))`;
-    for (const demand of demands) {
-      const limit = await limitFor(tx, demand, day);
-      const usage = await tx.capacityUsage.findUnique({ where: { day_dimension_refId: { day, dimension: demand.dimension, refId: demand.refId } }, select: { reserved: true, sold: true } });
-      const used = (usage?.reserved || 0) + (usage?.sold || 0);
-      if (limit !== null && used + demand.quantity > limit) throw new BookingError("QUOTA_FULL", 409);
-      await tx.capacityUsage.upsert({
-        where: { day_dimension_refId: { day, dimension: demand.dimension, refId: demand.refId } },
-        create: { day, dimension: demand.dimension, refId: demand.refId, reserved: demand.quantity },
-        update: { reserved: { increment: demand.quantity } },
-      });
-    }
-    return { day, demands };
-  }, transactionOptions);
+  let scheduleCapacity: number | null = null;
+  if (request.scheduleId) {
+    const schedule = await db.schedule.findUnique({ where: { id: request.scheduleId }, select: { date: true, session: true, capacity: true, active: true } });
+    if (!schedule || !schedule.active) throw new BookingError("SCHEDULE_UNAVAILABLE", 409);
+    if (schedule.date.toISOString().slice(0, 10) !== day) throw new BookingError("SCHEDULE_UNAVAILABLE", 409);
+    if (!(Date.parse(`${day}T${schedule.session}:00+07:00`) > now.getTime())) throw new BookingError("SCHEDULE_UNAVAILABLE", 409);
+    scheduleCapacity = schedule.capacity;
+  }
+  return { day, demands: expandDemands(products, request.items, request.visitType, request.institution, request.scheduleId), scheduleCapacity };
+}
+
+async function limitFor(tx: Prisma.TransactionClient, demand: CapacityDemand, day: string) {
+  const rows = await tx.capacityLimit.findMany({ where: { dimension: demand.dimension, refId: demand.refId, day: { in: [day, "*"] } }, select: { day: true, capacity: true } });
+  return rows.find(row => row.day === day)?.capacity ?? rows.find(row => row.day === "*")?.capacity ?? null;
+}
+
+// Releases a held reservation inside an existing transaction. Fails loudly if
+// stored counters drift, so a corrupted ledger cannot silently free capacity.
+export async function releaseCapacityTx(tx: Prisma.TransactionClient, reservation: PreviousReservation) {
+  for (const demand of reservation.demands) {
+    const changed = await tx.capacityUsage.updateMany({ where: { day: reservation.day, dimension: demand.dimension, refId: demand.refId, reserved: { gte: demand.quantity } }, data: { reserved: { decrement: demand.quantity } } });
+    if (changed.count !== 1) throw new BookingError("QUOTA_INCONSISTENT", 503);
+  }
+}
+
+// Atomically releases an optional previous hold and reserves the prepared
+// demands. Used by the cart (adjust quantity) and order creation (cart -> order).
+export async function applyCapacityTx(tx: Prisma.TransactionClient, prepared: PreparedCapacity, previous?: PreviousReservation | null) {
+  const keys = new Set<string>();
+  for (const demand of previous?.demands || []) keys.add(`${previous!.day}|${keyOf(demand.dimension, demand.refId)}`);
+  for (const demand of prepared.demands) keys.add(`${prepared.day}|${keyOf(demand.dimension, demand.refId)}`);
+  for (const key of [...keys].sort()) {
+    const [day, demandKey] = key.split("|");
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${demandKey}@${day}`}, 0))`;
+  }
+  if (previous) await releaseCapacityTx(tx, previous);
+  for (const demand of prepared.demands) {
+    let limit = await limitFor(tx, demand, prepared.day);
+    if (limit === null && demand.dimension === "SCHEDULE") limit = prepared.scheduleCapacity;
+    const usage = await tx.capacityUsage.findUnique({ where: { day_dimension_refId: { day: prepared.day, dimension: demand.dimension, refId: demand.refId } }, select: { reserved: true, sold: true } });
+    const used = (usage?.reserved || 0) + (usage?.sold || 0);
+    if (limit !== null && used + demand.quantity > limit) throw new BookingError("QUOTA_FULL", 409);
+    await tx.capacityUsage.upsert({
+      where: { day_dimension_refId: { day: prepared.day, dimension: demand.dimension, refId: demand.refId } },
+      create: { day: prepared.day, dimension: demand.dimension, refId: demand.refId, reserved: demand.quantity },
+      update: { reserved: { increment: demand.quantity } },
+    });
+  }
+}
+
+// Reserves every dimension atomically. Lock order is sorted so concurrent
+// requests cannot deadlock; a single failure rolls the whole request back.
+export async function reserveCapacity(db: PrismaClient, request: CapacityRequest, now = new Date()): Promise<CapacityReservation> {
+  const prepared = await prepareCapacity(db, request, now);
+  await db.$transaction(async tx => { await applyCapacityTx(tx, prepared); }, transactionOptions);
+  return { day: prepared.day, demands: prepared.demands };
+}
+
+// Swaps one hold for another atomically, so changing a cart quantity never
+// leaves the seat released long enough for a competing buyer to take it.
+export async function adjustCapacity(db: PrismaClient, previous: CapacityReservation | null, request: CapacityRequest, now = new Date()): Promise<CapacityReservation> {
+  const prepared = await prepareCapacity(db, request, now);
+  await db.$transaction(async tx => { await applyCapacityTx(tx, prepared, previous); }, transactionOptions);
+  return { day: prepared.day, demands: prepared.demands };
 }
 
 export async function releaseCapacity(db: PrismaClient, reservation: Pick<CapacityReservation, "day" | "demands">) {
-  await db.$transaction(async tx => {
-    for (const demand of reservation.demands) {
-      const changed = await tx.capacityUsage.updateMany({ where: { day: reservation.day, dimension: demand.dimension, refId: demand.refId, reserved: { gte: demand.quantity } }, data: { reserved: { decrement: demand.quantity } } });
-      if (changed.count !== 1) throw new BookingError("QUOTA_INCONSISTENT", 503);
-    }
-  }, transactionOptions);
+  await db.$transaction(async tx => { await releaseCapacityTx(tx, reservation); }, transactionOptions);
 }
 
 // Converts a held reservation into sold capacity (after validated payment).
@@ -150,4 +193,13 @@ export async function commitCapacity(db: PrismaClient, reservation: Pick<Capacit
       if (changed.count !== 1) throw new BookingError("QUOTA_INCONSISTENT", 503);
     }
   }, transactionOptions);
+}
+
+// Transaction-scoped payment commit, used by applyPaymentStatus to keep the
+// ticket issuance and capacity conversion in one atomic unit.
+export async function commitCapacityTx(tx: Prisma.TransactionClient, reservation: PreviousReservation) {
+  for (const demand of reservation.demands) {
+    const changed = await tx.capacityUsage.updateMany({ where: { day: reservation.day, dimension: demand.dimension, refId: demand.refId, reserved: { gte: demand.quantity } }, data: { reserved: { decrement: demand.quantity }, sold: { increment: demand.quantity } } });
+    if (changed.count !== 1) throw new BookingError("QUOTA_INCONSISTENT", 503);
+  }
 }

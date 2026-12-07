@@ -4,6 +4,8 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import type { CheckoutInput, ProviderStatus } from "./validation";
 import type { Catalog, Receipt } from "./types";
 import { BookingError, digest } from "./security";
+import { applyCapacityTx, commitCapacityTx, prepareCapacity, releaseCapacityTx, type CapacityDemand, type PreviousReservation } from "./capacity";
+import { claimCartTx, expireCarts } from "./carts";
 
 const includeOrder = { items: { include: { schedule: true } }, payments: true, tickets: true } satisfies Prisma.OrderInclude;
 type FullOrder = Prisma.OrderGetPayload<{ include: typeof includeOrder }>;
@@ -19,7 +21,9 @@ async function lockOrder(tx: Tx, orderNumber: string) {
   await tx.$queryRaw`SELECT id FROM "ticketing"."Order" WHERE "orderNumber" = ${orderNumber} FOR UPDATE`;
 }
 
-async function releaseQuota(tx: Tx, items: FullOrder["items"]) {
+// Legacy mirror kept for catalog/back-office compatibility. Capacity decisions
+// never read these counters; the ledger snapshot on the order is authoritative.
+async function releaseScheduleMirror(tx: Tx, items: FullOrder["items"]) {
   const quantities = new Map<string, number>();
   for (const item of items) quantities.set(item.scheduleId, (quantities.get(item.scheduleId) || 0) + item.quantity);
   for (const [id, quantity] of [...quantities].sort()) {
@@ -27,13 +31,35 @@ async function releaseQuota(tx: Tx, items: FullOrder["items"]) {
     if (changed.count !== 1) throw new BookingError("QUOTA_INCONSISTENT", 503);
   }
 }
+async function commitScheduleMirror(tx: Tx, items: FullOrder["items"]) {
+  const quantities = new Map<string, number>();
+  for (const item of items) quantities.set(item.scheduleId, (quantities.get(item.scheduleId) || 0) + item.quantity);
+  for (const [id, quantity] of [...quantities].sort()) {
+    const changed = await tx.schedule.updateMany({ where: { id, reserved: { gte: quantity } }, data: { reserved: { decrement: quantity }, sold: { increment: quantity } } });
+    if (changed.count !== 1) throw new BookingError("QUOTA_INCONSISTENT", 503);
+  }
+}
+function heldCapacity(order: { capacityDay: string | null; capacityDemands: Prisma.JsonValue | null }): PreviousReservation | null {
+  if (!order.capacityDay || !Array.isArray(order.capacityDemands)) return null;
+  return { day: order.capacityDay, demands: order.capacityDemands as unknown as CapacityDemand[] };
+}
+async function releaseHeldCapacity(tx: Tx, order: { items: FullOrder["items"]; capacityDay: string | null; capacityDemands: Prisma.JsonValue | null }) {
+  const held = heldCapacity(order);
+  if (held) await releaseCapacityTx(tx, held);
+  await releaseScheduleMirror(tx, order.items);
+}
+async function commitHeldCapacity(tx: Tx, order: { items: FullOrder["items"]; capacityDay: string | null; capacityDemands: Prisma.JsonValue | null }) {
+  const held = heldCapacity(order);
+  if (held) await commitCapacityTx(tx, held);
+  await commitScheduleMirror(tx, order.items);
+}
 
 export async function expireOrder(db: PrismaClient, orderNumber: string, now = new Date()) {
   return db.$transaction(async (tx) => {
     await lockOrder(tx, orderNumber);
     const order = await tx.order.findUnique({ where: { orderNumber }, include: includeOrder });
     if (!order || order.status !== "PENDING" || order.expiresAt > now) return false;
-    await releaseQuota(tx, order.items);
+    await releaseHeldCapacity(tx, order);
     await tx.order.update({ where: { id: order.id }, data: { status: "EXPIRED" } });
     await tx.payment.updateMany({ where: { orderId: order.id, status: "PENDING" }, data: { status: "EXPIRED" } });
     await tx.auditLog.create({ data: { action: "ORDER_EXPIRED", entityType: "Order", entityId: order.id } });
@@ -44,6 +70,7 @@ export async function expireOrder(db: PrismaClient, orderNumber: string, now = n
 export async function expireDueOrders(db: PrismaClient, now = new Date()) {
   const orders = await db.order.findMany({ where: { status: "PENDING", expiresAt: { lte: now } }, select: { orderNumber: true }, take: 20, orderBy: { expiresAt: "asc" } });
   for (const order of orders) await expireOrder(db, order.orderNumber, now);
+  await expireCarts(db, now);
 }
 
 export async function catalog(db: PrismaClient, checkoutEnabled: boolean, now = new Date()): Promise<Catalog> {
@@ -56,15 +83,25 @@ export async function catalog(db: PrismaClient, checkoutEnabled: boolean, now = 
     db.closedDate.findMany({ where: { date: { gte: new Date(`${today}T00:00:00Z`) } }, select: { date: true } }),
   ]);
   const closedDays = new Set(closed.map((entry) => entry.date.toISOString().slice(0, 10)));
-  const schedules = sessions.filter((s) => sessionStarts(s.date, s.session) > now.getTime() && !closedDays.has(s.date.toISOString().slice(0, 10))).map((s) => ({ id: s.id, date: s.date.toISOString().slice(0, 10), session: s.session, available: Math.max(0, s.capacity - s.reserved - s.sold) }));
+  // Availability is read from the capacity ledger (SCHEDULE dimension), not the
+  // Schedule mirror counters.
+  const usage = await db.capacityUsage.findMany({ where: { dimension: "SCHEDULE", refId: { in: sessions.map((s) => s.id) } }, select: { day: true, refId: true, reserved: true, sold: true } });
+  const held = new Map(usage.map((row) => [`${row.refId}@${row.day}`, row.reserved + row.sold]));
+  const schedules = sessions.filter((s) => sessionStarts(s.date, s.session) > now.getTime() && !closedDays.has(s.date.toISOString().slice(0, 10))).map((s) => { const day = s.date.toISOString().slice(0, 10); return { id: s.id, date: day, session: s.session, available: Math.max(0, s.capacity - (held.get(`${s.id}@${day}`) || 0)) }; });
   return { state: products.length && schedules.length ? "available" : "not_open", sandbox: true, checkoutEnabled, categories,
     products: products.map(({ schedules: prices, ...product }) => ({ ...product, ...(prices.length ? { schedulePrices: prices } : {}) })), schedules };
 }
 
-export async function reserveOrder(db: PrismaClient, input: CheckoutInput, now = new Date(), visitorId?: string) {
+export async function reserveOrder(db: PrismaClient, input: CheckoutInput, now = new Date(), visitorId?: string, cartToken?: string) {
   await expireDueOrders(db, now);
   const requestKeyHash = digest(input.requestKey);
   const requestHash = digest(JSON.stringify({ ...input, items: [...input.items].sort((a, b) => a.productId.localeCompare(b.productId)) }));
+  const schedule = await db.schedule.findUnique({ where: { id: input.scheduleId } });
+  if (!schedule?.active || !(sessionStarts(schedule.date, schedule.session) > now.getTime())) throw new BookingError("SCHEDULE_UNAVAILABLE", 409);
+  const day = schedule.date.toISOString().slice(0, 10);
+  // The ledger reservation is prepared before the transaction; the schedule
+  // capacity becomes the SCHEDULE dimension limit inside applyCapacityTx.
+  const prepared = await prepareCapacity(db, { day, scheduleId: input.scheduleId, items: input.items }, now);
   return db.$transaction(async (tx) => {
     // Serialize retries of one request even before its order exists.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${requestKeyHash}, 0))`;
@@ -74,12 +111,18 @@ export async function reserveOrder(db: PrismaClient, input: CheckoutInput, now =
       return existing;
     }
     await tx.$queryRaw`SELECT id FROM "ticketing"."Schedule" WHERE id = ${input.scheduleId} FOR UPDATE`;
-    const schedule = await tx.schedule.findUnique({ where: { id: input.scheduleId } });
-    if (!schedule?.active || !(sessionStarts(schedule.date, schedule.session) > now.getTime())) throw new BookingError("SCHEDULE_UNAVAILABLE", 409);
-    const closed = await tx.closedDate.findUnique({ where: { date: new Date(`${schedule.date.toISOString().slice(0, 10)}T00:00:00Z`) }, select: { id: true } });
-    if (closed) throw new BookingError("DATE_CLOSED", 409);
-    const quantity = input.items.reduce((sum, item) => sum + item.quantity, 0);
-    if (schedule.capacity - schedule.reserved - schedule.sold < quantity) throw new BookingError("QUOTA_FULL", 409);
+    // A cart reservation is released and re-reserved as the order's hold in one
+    // transaction, so no other buyer can slip into the seat in between.
+    let previous: PreviousReservation | null = null;
+    if (cartToken) {
+      const claimed = await claimCartTx(tx, cartToken, input.scheduleId, visitorId, now);
+      if (!claimed) throw new BookingError("CART_EXPIRED", 409);
+      const expected = [...input.items].sort((a, b) => a.productId.localeCompare(b.productId));
+      const actual = [...claimed.itemsByProduct].sort((a, b) => a.productId.localeCompare(b.productId));
+      if (expected.length !== actual.length || expected.some((item, index) => item.productId !== actual[index].productId || item.quantity !== actual[index].quantity)) throw new BookingError("CART_MISMATCH", 409);
+      previous = claimed.previous;
+    }
+    await applyCapacityTx(tx, prepared, previous);
     let products = await tx.product.findMany({ where: { id: { in: input.items.map((item) => item.productId) }, active: true, price: { gt: 0 }, OR: [{ categoryId: null }, { category: { active: true } }] } });
     if (products.length !== input.items.length) throw new BookingError("PRODUCT_UNAVAILABLE", 409);
     // Product locks serialize price/configuration changes with reservation snapshots.
@@ -107,10 +150,11 @@ export async function reserveOrder(db: PrismaClient, input: CheckoutInput, now =
     const order = await tx.order.create({
       data: { orderNumber: `LU-${randomBytes(12).toString("hex")}`, customerId: customer.id, visitorId, totalAmount,
         requestKeyHash, requestHash, expiresAt: new Date(now.getTime() + 15 * 60_000),
+        capacityDay: prepared.day, capacityDemands: prepared.demands as unknown as Prisma.InputJsonValue,
         items: { create: items }, payments: { create: { provider: "midtrans-sandbox", amount: totalAmount } } }, include: includeOrder,
     });
     await queueBookingEmail(tx, order.id, input.customer.email, "RESERVATION");
-    await tx.schedule.update({ where: { id: schedule.id }, data: { reserved: { increment: quantity } } });
+    await tx.schedule.update({ where: { id: schedule.id }, data: { reserved: { increment: input.items.reduce((sum, item) => sum + item.quantity, 0) } } });
     await tx.auditLog.create({ data: { action: "ORDER_RESERVED", entityType: "Order", entityId: order.id } });
     return order;
   }, transactionOptions);
@@ -159,14 +203,9 @@ export async function applyPaymentStatus(db: PrismaClient, status: ProviderStatu
     // Only allow forward transitions. Replays and old pending notifications do nothing.
     if (paid && !["PAID", "REFUNDED", "PAYMENT_REVIEW"].includes(order.status)) {
       const late = order.status !== "PENDING" || order.expiresAt <= now;
-      if (late && order.status === "PENDING") await releaseQuota(tx, order.items);
+      if (late && order.status === "PENDING") await releaseHeldCapacity(tx, order);
       if (!late) {
-        const quantities = new Map<string, number>();
-        for (const item of order.items) quantities.set(item.scheduleId, (quantities.get(item.scheduleId) || 0) + item.quantity);
-        for (const [id, quantity] of [...quantities].sort()) {
-          const updated = await tx.schedule.updateMany({ where: { id, reserved: { gte: quantity } }, data: { reserved: { decrement: quantity }, sold: { increment: quantity } } });
-          if (updated.count !== 1) throw new BookingError("QUOTA_INCONSISTENT", 503);
-        }
+        await commitHeldCapacity(tx, order);
         await tx.ticket.createMany({ data: order.items.flatMap(item => Array.from({ length: item.quantity }, () => ({ orderId: order.id, orderItemId: item.id, code: `LUT-${randomBytes(12).toString("hex")}`, qrToken: randomBytes(32).toString("hex") }))) });
       }
       await tx.order.update({ where: { id: order.id }, data: { status: late ? "PAYMENT_REVIEW" : "PAID", paidAt: now } });
@@ -178,7 +217,7 @@ export async function applyPaymentStatus(db: PrismaClient, status: ProviderStatu
       }
       await tx.auditLog.create({ data: { action: late ? "LATE_PAYMENT_REVIEW" : "PAYMENT_SETTLED", entityType: "Order", entityId: order.id } });
     } else if (["deny", "cancel", "expire", "failure"].includes(status.transaction_status) && order.status === "PENDING") {
-      await releaseQuota(tx, order.items);
+      await releaseHeldCapacity(tx, order);
       await tx.order.update({ where: { id: order.id }, data: { status: status.transaction_status === "expire" ? "EXPIRED" : "CANCELLED" } });
       await tx.payment.update({ where: { id: payment.id }, data: { status: status.transaction_status === "expire" ? "EXPIRED" : "FAILED", providerPaymentId: status.transaction_id } });
       await tx.auditLog.create({ data: { action: "PAYMENT_CLOSED", entityType: "Order", entityId: order.id } });

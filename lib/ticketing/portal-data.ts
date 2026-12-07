@@ -22,7 +22,7 @@ export const faqItems = [
   { question: "Apakah tiket sudah bisa dibeli?", answer: "Ketersediaan program, harga, dan sesi mengikuti katalog yang dibuka tim. Pembayaran pada platform ini memakai Midtrans Sandbox untuk simulasi; tiket Sandbox tidak berlaku masuk kawasan." },
   { question: "Apakah data contoh merupakan harga dan jadwal resmi?", answer: "Bukan. Kategori bertanda contoh dan preferensi sesi hanya membantu melihat alur portal. Rencana dalam keranjang belum menjadi reservasi atau jaminan kuota." },
   { question: "Mengapa perlu membuat akun?", answer: "Akun digunakan untuk menyimpan akses ke pesanan dan tiket yang diterbitkan. Satu akun hanya dapat melihat pesanan miliknya sendiri." },
-  { question: "Berapa lama batas pembayaran?", answer: "Saat penjualan telah dibuka, reservasi pesanan berlaku 15 menit. Batas waktunya ditampilkan pada halaman status pesanan. Keranjang rencana saat ini tidak menahan kuota." },
+  { question: "Berapa lama batas pembayaran?", answer: "Saat penjualan telah dibuka, tiket resmi di keranjang menahan kuota selama 15 menit sejak item masuk, dan pesanan mengikuti batas yang ditampilkan pada halaman status." },
   { question: "Bagaimana dengan kunjungan rombongan?", answer: "Hubungi tim reservasi melalui WhatsApp untuk mendiskusikan kebutuhan kunjungan. Ketentuan dan harga rombongan resmi masih menunggu konfirmasi." },
   { question: "Saya lupa kata sandi, bagaimana caranya?", answer: "Gunakan halaman Lupa kata sandi bila layanan email telah tersedia. Jika belum tersedia, hubungi tim bantuan resmi. Jangan membagikan kata sandi kepada siapa pun." },
 ];

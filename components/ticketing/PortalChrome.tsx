@@ -4,9 +4,6 @@ import { LoginModal } from "./LoginModal";
 import { ShoppingBag, Menu, X, LogOut } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { cartSchema } from "@/lib/ticketing/portal-data";
-
-export const CART_KEY = "lup-ticket-cart-v1";
 export const CART_EVENT = "lup-cart-changed";
 export function PortalHeader({ visitor, google = false }: { visitor: { name: string } | null; google?: boolean }) {
   const [count, setCount] = useState(0);
@@ -15,12 +12,15 @@ export function PortalHeader({ visitor, google = false }: { visitor: { name: str
   const path = usePathname();
   const router = useRouter();
   useEffect(() => {
+    let active = true;
     const update = () => {
-      try { const parsed = cartSchema.safeParse(JSON.parse(localStorage.getItem(CART_KEY) || "[]")); setCount(parsed.success ? parsed.data.reduce((sum, item) => sum + item.quantity, 0) : 0); }
-      catch { setCount(0); }
+      fetch("/api/ticketing/cart", { cache: "no-store" })
+        .then(response => response.ok ? response.json() : null)
+        .then(data => { if (active) setCount(typeof data?.count === "number" ? data.count : 0); })
+        .catch(() => { if (active) setCount(0); });
     };
     update(); window.addEventListener(CART_EVENT, update); window.addEventListener("storage", update);
-    return () => { window.removeEventListener(CART_EVENT, update); window.removeEventListener("storage", update); };
+    return () => { active = false; window.removeEventListener(CART_EVENT, update); window.removeEventListener("storage", update); };
   }, []);
   async function logout() {
     setError("");

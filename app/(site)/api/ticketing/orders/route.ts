@@ -21,7 +21,8 @@ export async function POST(request: NextRequest) {
     if (!session) throw new BookingError("LOGIN_REQUIRED", 401);
     if (parsed.data.customer.email !== session.visitor.email) throw new BookingError("INVALID_INPUT");
     await rateLimit(db, "email", parsed.data.customer.email, 5, 15 * 60_000);
-    const order = await reserveOrder(db, parsed.data, new Date(), session.visitor.id);
+    const cartToken = request.cookies.get("lup_cart")?.value;
+    const order = await reserveOrder(db, parsed.data, new Date(), session.visitor.id, cartToken);
     await startCheckout(db, order, parsed.data.customer, midtransProvider());
     return grantOrder(json(await receipt(db, order.orderNumber), 201), request, order.orderNumber);
   } catch (error) { return failure(error); }

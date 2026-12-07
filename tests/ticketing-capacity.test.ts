@@ -12,6 +12,7 @@ const db = new PrismaClient();
 const suffix = randomUUID().slice(0, 8);
 const startedAt = new Date();
 const productIds: string[] = [];
+const scheduleIds: string[] = [];
 const days: string[] = [];
 const day = new Date(Date.now() + (500 + Math.floor(Math.random() * 200)) * 86_400_000).toISOString().slice(0, 10);
 days.push(day, "*");
@@ -32,6 +33,7 @@ after(async () => {
   await db.capacityUsage.deleteMany({ where: { day: { in: days } } });
   await db.capacityLimit.deleteMany({ where: { day: { in: days } } });
   await db.closedDate.deleteMany({ where: { date: { in: [dateValue(day)] } } });
+  await db.schedule.deleteMany({ where: { id: { in: scheduleIds } } });
   await db.bundleItem.deleteMany({ where: { bundleId: { in: productIds } } });
   await db.auditLog.deleteMany({ where: { createdAt: { gte: startedAt }, action: { in: ["CAPACITY_LIMIT_SAVED", "CAPACITY_LIMIT_REMOVED", "CLOSED_DATE_SAVED", "CLOSED_DATE_REMOVED"] } } });
   await db.product.deleteMany({ where: { id: { in: productIds } } });
@@ -104,6 +106,30 @@ test("visit type and institution dimensions are enforced", async () => {
   await assert.rejects(reserve([{ productId: row.id, quantity: 1 }], { visitType: VisitType.KELUARGA }), isError("QUOTA_FULL"));
   await assert.rejects(reserve([{ productId: row.id, quantity: 1 }], { institution: "Sekolah X" }), isError("QUOTA_FULL"));
   await releaseCapacity(db, held);
+});
+
+test("concurrent reservations contend on every capacity dimension including the ledger schedule", async () => {
+  const dimensions = ["TICKET_CLASS", "PRODUCT", "VISIT_TYPE", "INSTITUTION", "SCHEDULE"] as const;
+  for (const [index, dimension] of dimensions.entries()) {
+    const caseDay = new Date(Date.now() + (900 + index) * 86_400_000).toISOString().slice(0, 10);
+    days.push(caseDay);
+    const row = await product(`alldim-${index}`, { ticketClass: "ATRAKSI" });
+    const schedule = await db.schedule.create({ data: { date: dateValue(caseDay), session: "09:00", capacity: dimension === "SCHEDULE" ? 1 : 5 } });
+    scheduleIds.push(schedule.id);
+    if (dimension === "TICKET_CLASS") await limit("TICKET_CLASS", "ATRAKSI", 1, caseDay);
+    if (dimension === "PRODUCT") await limit("PRODUCT", row.id, 1, caseDay);
+    if (dimension === "VISIT_TYPE") await limit("VISIT_TYPE", "KORPORAT", 1, caseDay);
+    if (dimension === "INSTITUTION") await limit("INSTITUTION", "dimension case", 1, caseDay);
+    const request = { day: caseDay, items: [{ productId: row.id, quantity: 1 }], scheduleId: schedule.id, visitType: VisitType.KORPORAT, institution: "Dimension Case" };
+    const results = await Promise.allSettled(Array.from({ length: 5 }, () => reserveCapacity(db, request)));
+    assert.equal(results.filter(result => result.status === "fulfilled").length, 1, `${dimension} admitted more than one request`);
+    const rejected = results.filter(result => result.status === "rejected");
+    assert.equal(rejected.length, 4);
+    assert.ok(rejected.every(result => result.status === "rejected" && result.reason instanceof BookingError && result.reason.code === "QUOTA_FULL"));
+    const refId = dimension === "TICKET_CLASS" ? "ATRAKSI" : dimension === "PRODUCT" ? row.id : dimension === "VISIT_TYPE" ? "KORPORAT" : dimension === "INSTITUTION" ? "dimension case" : schedule.id;
+    const usage = await db.capacityUsage.findUniqueOrThrow({ where: { day_dimension_refId: { day: caseDay, dimension, refId } } });
+    assert.equal(usage.reserved, 1, `${dimension} ledger did not record the single winner`);
+  }
 });
 
 test("admin capacity changes are recorded in the audit log", async () => {
