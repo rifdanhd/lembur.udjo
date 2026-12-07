@@ -4,12 +4,14 @@ import { configuredEmailTransport, type EmailTransport } from './email';
 import { bookingOrigin } from './booking-origin';
 import { digest } from './security';
 import { rupiah } from './types';
-export type BookingEmailKind = 'RESERVATION' | 'PAYMENT' | 'TICKETS';
+export type BookingEmailKind = 'RESERVATION' | 'PAYMENT' | 'TICKETS' | 'CANCELLED';
 export async function queueBookingEmail(tx: Prisma.TransactionClient, orderId: string, recipient: string, kind: BookingEmailKind) {
   const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: { include: { schedule: true } } } });
-  const title = { RESERVATION: 'Reservasi diterima', PAYMENT: 'Pembayaran terkonfirmasi', TICKETS: 'E-ticket tersedia' }[kind];
+  const title = { RESERVATION: 'Reservasi diterima', PAYMENT: 'Pembayaran terkonfirmasi', TICKETS: 'E-ticket tersedia', CANCELLED: 'Pesanan dibatalkan' }[kind];
   const lines = order.items.map(item => `${item.productName} × ${item.quantity} — ${new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(item.schedule.date)} ${item.schedule.session} WIB`);
-  const text = ['Lembur Udjo Parahyangan', 'SIMULASI SANDBOX — bukan pembayaran/pendapatan nyata.', title, `Referensi: ${order.orderNumber}`, ...lines, `Nominal simulasi: ${rupiah(order.totalAmount)}`, `Status pesanan: ${bookingOrigin()}/pesanan/${order.orderNumber}`, `E-ticket dan unduh PDF: ${bookingOrigin()}/tiket-saya`, 'Masuk dengan akun pemilik untuk melihat status terbaru dan mengunduh PDF.', 'Tiket Sandbox tidak berlaku untuk masuk kawasan.'].join('\n');
+  const text = ['Lembur Udjo Parahyangan', 'SIMULASI SANDBOX — bukan pembayaran/pendapatan nyata.', title, `Referensi: ${order.orderNumber}`, ...lines, `Nominal simulasi: ${rupiah(order.totalAmount)}`, `Status pesanan: ${bookingOrigin()}/pesanan/${order.orderNumber}`, `E-ticket dan unduh PDF: ${bookingOrigin()}/tiket-saya`, 'Masuk dengan akun pemilik untuk melihat status terbaru dan mengunduh PDF.',
+    ...(kind === 'CANCELLED' ? ['Tiket pada pesanan ini tidak berlaku lagi. Pengembalian dana mengikuti kebijakan resmi yang berlaku.'] : []),
+    'Tiket Sandbox tidak berlaku untuk masuk kawasan.'].join('\n');
   await tx.emailDelivery.upsert({ where: { eventKey: `${orderId}:${kind}` }, create: { eventKey: `${orderId}:${kind}`, orderId, recipient, kind, subject: `[Sandbox LUP] ${title} — ${order.orderNumber}`, text }, update: {} });
 }
 

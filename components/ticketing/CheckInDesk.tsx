@@ -161,9 +161,10 @@ export function CheckInDesk({ staff }: { staff: { id: string; name: string | nul
 
   const field = "mt-2 min-h-12 w-full rounded-xl border border-forest/20 bg-white px-4";
   return <div className="mt-8 rounded-2xl border border-forest/15 bg-white p-6">
-    {staff?.role === "ADMIN" && <nav className="mb-5 flex flex-wrap gap-4 text-sm"><Link href="/admin/tiket" className="min-h-11 underline">Panel pesanan</Link><Link href="/admin/tiket/check-in" className="min-h-11 underline">Riwayat check-in</Link><Link href="/admin/tiket/offline" className="min-h-11 underline">Pembagian offline</Link><Link href="/admin/tiket/katalog" className="min-h-11 underline">Katalog & petugas</Link></nav>}
+    {staff?.role === "ADMIN" && <nav className="mb-5 flex flex-wrap gap-4 text-sm"><Link href="/admin/tiket" className="min-h-11 underline">Panel pesanan</Link><Link href="/admin/tiket/dashboard" className="min-h-11 underline">Dashboard</Link><Link href="/admin/tiket/laporan" className="min-h-11 underline">Laporan</Link><Link href="/admin/tiket/log" className="min-h-11 underline">Log</Link><Link href="/admin/tiket/check-in" className="min-h-11 underline">Riwayat check-in</Link><Link href="/admin/tiket/offline" className="min-h-11 underline">Pembagian offline</Link><Link href="/admin/tiket/katalog" className="min-h-11 underline">Katalog & petugas</Link></nav>}
     {staff && <div className="mb-6 flex flex-wrap items-center justify-between gap-4"><p className="text-sm">Petugas: {staff.name} · {staff.role}</p><button className="min-h-11 underline" onClick={async () => { stop(); const response = await fetch("/api/staff/session", { method: "DELETE" }); if (response.ok) router.refresh(); else setError("Belum dapat keluar. Coba lagi."); }}>Keluar</button></div>}
-    <form onSubmit={submit}><fieldset disabled={busy || syncing} className="space-y-5">
+    {/* method="post" is the pre-hydration fallback: a fast Enter never puts the password in the URL. */}
+    <form onSubmit={submit} method="post"><fieldset disabled={busy || syncing} className="space-y-5">
       {staff ? <>
         <label className="block text-sm">Kode tiket atau isi QR<input name="code" autoComplete="off" required maxLength={150} className={field} /></label>
         <label className="block text-sm">Kode gelang (opsional, untuk gelang cetak)<input name="wristband" value={wristband} onChange={event => setWristband(event.target.value)} autoComplete="off" maxLength={32} placeholder="LUB-…" className={field} /></label>

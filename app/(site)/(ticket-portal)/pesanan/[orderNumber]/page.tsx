@@ -7,6 +7,7 @@ import { ticketingDb } from "@/lib/ticketing/db";
 import { ownedOrder } from "@/lib/ticketing/visitor-auth";
 import { orderNumberSchema } from "@/lib/ticketing/validation";
 import { receipt } from "@/lib/ticketing/orders";
+import { cancellationInfo } from "@/lib/ticketing/cancellation";
 import { BookingError } from "@/lib/ticketing/security";
 export const metadata = { title: "Status Pesanan" };
 export default async function StatusPage({ params }: { params: Promise<{ orderNumber: string }> }) {
@@ -17,5 +18,8 @@ export default async function StatusPage({ params }: { params: Promise<{ orderNu
   if (!visitor) return <><PortalTitle title="Status pesanan" description="Masuk dengan akun pemilik pesanan untuk melanjutkan." /><LoginPrompt next={`/pesanan/${orderNumber}`} /></>;
   try { await ownedOrder(ticketingDb(), visitor.id, orderNumber); }
   catch (error) { if (error instanceof BookingError && error.code === "NOT_FOUND") notFound(); throw error; }
-  return <><PortalTitle title="Status pesanan" description="Periksa konfirmasi dan batas pembayaran pesananmu di sini." /><OrderStatus initial={await receipt(ticketingDb(), orderNumber)} /></>;
+  const db = ticketingDb();
+  const receiptData = await receipt(db, orderNumber);
+  const cancellation = await cancellationInfo(db, orderNumber);
+  return <><PortalTitle title="Status pesanan" description="Periksa konfirmasi dan batas pembayaran pesananmu di sini." /><OrderStatus initial={receiptData} cancellation={cancellation} /></>;
 }

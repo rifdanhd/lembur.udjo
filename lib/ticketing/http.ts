@@ -34,6 +34,8 @@ const messages: Record<string, string> = {
   ASSIGNMENT_INVALID: "Token pembagian offline tidak valid atau sudah dicabut.",
   OFFLINE_EXPIRED: "Masa berlaku pembagian offline sudah lewat.",
   OFFLINE_FORBIDDEN: "Hanya petugas yang ditugaskan pada pembagian ini yang dapat memakai perangkat.",
+  CANCEL_NOT_AVAILABLE: "Pesanan ini tidak dapat dibatalkan sendiri. Hubungi bantuan.",
+  CANCEL_WINDOW_CLOSED: "Pembatalan mandiri ditutup 24 jam sebelum kunjungan. Hubungi bantuan.",
   SCHEDULE_IN_USE: "Sesi sudah memiliki reservasi. Tanggal dan jamnya tidak dapat dipindahkan.",
   QUOTA_INCONSISTENT: "Kuota tidak boleh lebih kecil dari jumlah ditahan dan terjual.",
   QUOTA_FULL: "Kuota sesi ini tidak mencukupi. Pilih sesi atau jumlah tiket lain.",
