@@ -20,7 +20,7 @@ export async function resetPassword(db: PrismaClient, token: string, password: s
     await tx.$queryRaw`SELECT id FROM "ticketing"."VisitorAccount" WHERE id = ${reset.visitorId} FOR UPDATE`;
     const consumed = await tx.passwordReset.deleteMany({ where: { tokenHash: key, expiresAt: { gt: new Date() } } });
     if (!consumed.count) throw new BookingError("RESET_INVALID", 400);
-    await tx.visitorAccount.update({ where: { id: reset.visitorId }, data: { passwordHash, emailVerifiedAt: new Date() } });
+    await tx.visitorAccount.update({ where: { id: reset.visitorId }, data: { passwordHash } });
     await tx.visitorSession.deleteMany({ where: { visitorId: reset.visitorId } });
     await tx.passwordReset.deleteMany({ where: { visitorId: reset.visitorId } });
     await tx.auditLog.create({ data: { action: "VISITOR_PASSWORD_RESET", entityType: "VisitorAccount", entityId: reset.visitorId } });

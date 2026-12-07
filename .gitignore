@@ -49,3 +49,11 @@ next-env.d.ts
 
 # Isolated booking browser QA build
 /.next-booking-tests/
+
+# Isolated local authentication DB, email, secrets and browser cache
+/.local/
+/.cache/playwright/
+
+/.next-auth-local/
+
+/.next-auth-build/

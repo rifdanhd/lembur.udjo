@@ -1,0 +1,51 @@
+{
+  "runAt": "2026-12-07T03:40:48.269Z",
+  "database": "127.0.0.1:55432/ticketing_auth_local only",
+  "results": [
+    {
+      "id": "REGISTER-NO-SESSION",
+      "status": "PASS",
+      "actual": "Real mobile registration requires WhatsApp and routes to OTP without a session"
+    },
+    {
+      "id": "UNVERIFIED-LOGIN",
+      "status": "PASS",
+      "actual": "Actual HTTP login rejected before OTP"
+    },
+    {
+      "id": "OTP-LOGIN",
+      "status": "PASS",
+      "actual": "Mailpit SMTP code verified via UI; separate password login creates server session"
+    },
+    {
+      "id": "OWNERSHIP",
+      "status": "PASS",
+      "actual": "Visitor B cannot read A order or submit A id to update profile"
+    },
+    {
+      "id": "CRM-DENIED",
+      "status": "PASS",
+      "actual": "Cryptographically valid CRM cookie accepted by CRM but rejected by ticket admin endpoint/page"
+    },
+    {
+      "id": "STAFF-RBAC",
+      "status": "PASS",
+      "actual": "Gate denied admin; admin allowed; disabled gate denied login and check-in; HTTP account creation disabled; staff logout revokes session"
+    },
+    {
+      "id": "LOGOUT",
+      "status": "PASS",
+      "actual": "Browser logout removes cookie and deletes the server-side visitor session"
+    },
+    {
+      "id": "LOGIN-LIMIT",
+      "status": "PASS",
+      "actual": "Actual HTTP login: ten attempts then 429"
+    },
+    {
+      "id": "HOST-BOUNDARY",
+      "status": "PASS",
+      "actual": "Ticket hostname continues to block staff admin routes"
+    }
+  ]
+}

@@ -10,6 +10,14 @@ export function json(data: unknown, status = 200) {
 }
 
 const messages: Record<string, string> = {
+  EMAIL_NOT_VERIFIED: "Verifikasi email dengan kode OTP sebelum masuk dan memesan.",
+  OTP_INVALID: "Kode verifikasi salah, kedaluwarsa, atau sudah digunakan.",
+  OTP_ATTEMPTS: "Batas lima percobaan kode tercapai. Minta kode baru setelah jeda kirim ulang.",
+  OTP_RESEND_WAIT: "Tunggu 60 detik sebelum meminta kode baru.",
+  OTP_CONFIGURATION: "Layanan verifikasi email belum dikonfigurasi.",
+  LOCAL_EMAIL_REQUIRED: "Pengembangan hanya mengizinkan Mailpit lokal.",
+  LOCAL_DATABASE_REQUIRED: "Jalankan aplikasi melalui perintah lokal khusus proyek.",
+  EMAIL_DELIVERY_FAILED: "Email belum terkirim. Pastikan Mailpit lokal berjalan, lalu minta kode baru.",
   RESET_INVALID: "Tautan pemulihan sudah digunakan, kedaluwarsa, atau tidak valid.",
   EMAIL_UNAVAILABLE: "Pemulihan email belum tersedia. Hubungi bantuan akun.",
   GOOGLE_UNAVAILABLE: "Masuk dengan Google belum dikonfigurasi.",
@@ -33,7 +41,7 @@ const messages: Record<string, string> = {
   LOGIN_FAILED: "Email atau kata sandi tidak sesuai.",
   LOGIN_REQUIRED: "Silakan masuk untuk mengakses akun dan pesanan.",
   REGISTRATION_UNAVAILABLE: "Email ini tidak dapat didaftarkan. Silakan masuk atau hubungi bantuan.",
-  AUTH_INPUT_INVALID: "Periksa data akun. Saat mendaftar, gunakan nama minimal 2 karakter, email yang valid, dan kata sandi minimal 12 karakter.",
+  AUTH_INPUT_INVALID: "Periksa data akun. Saat mendaftar, gunakan nama minimal 2 karakter, email dan WhatsApp yang valid, serta kata sandi minimal 12 karakter.",
 };
 
 export function failure(error: unknown) {

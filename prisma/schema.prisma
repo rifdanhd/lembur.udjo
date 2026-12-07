@@ -169,14 +169,28 @@ model VisitorAccount {
   id           String @id @default(cuid())
   name         String
   email        String @unique
+  whatsapp     String?
   passwordHash String?
   googleSubject String? @unique
   emailVerifiedAt DateTime?
   resets PasswordReset[]
   sessions     VisitorSession[]
+  emailOtp     EmailVerificationOtp?
   orders       Order[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model EmailVerificationOtp {
+  visitorId   String @id
+  visitor     VisitorAccount @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  codeHash    String
+  expiresAt   DateTime
+  attempts    Int @default(0)
+  resendAfter DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([expiresAt])
 }
 
 model PasswordReset {

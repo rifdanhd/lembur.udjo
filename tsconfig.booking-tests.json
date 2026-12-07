@@ -11,6 +11,9 @@
   "exclude": [
     "node_modules",
     ".next",
-    "src/shaders/landing-pages/LandingPages.tsx"
+    "src/shaders/landing-pages/LandingPages.tsx",
+    ".next-auth-local",
+    ".local",
+    ".next-auth-build"
   ]
 }

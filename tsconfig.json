@@ -42,6 +42,9 @@
   "exclude": [
     "node_modules",
     "src/shaders/landing-pages/LandingPages.tsx",
-    ".next-booking-tests"
+    ".next-booking-tests",
+    ".next-auth-local",
+    ".local",
+    ".next-auth-build"
   ]
 }

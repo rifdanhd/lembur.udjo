@@ -163,11 +163,13 @@ test("database rate limiting remains atomic under concurrent requests", async ()
 });
 
 test("visitor registration hashes passwords; login, session expiry and server-side revocation work", async () => {
-  const data = { name: "Pengunjung Tes", email: "visitor@example.test", password: "Kata-Sandi-Uji-Panjang-123", consent: true as const };
+  const data = { name: "Pengunjung Tes", email: "visitor@example.test", password: "Kata-Sandi-Uji-Panjang-123", whatsapp: "081234567890", consent: true as const };
   const visitor = await registerVisitor(db, data);
   const saved = await db.visitorAccount.findUniqueOrThrow({ where: { id: visitor.id } });
   assert.notEqual(saved.passwordHash, data.password); assert.ok(saved.passwordHash!.startsWith("scrypt-v1$"));
   await assert.rejects(loginVisitor(db, { email: data.email, password: "salah" }), isError("LOGIN_FAILED"));
+  await assert.rejects(loginVisitor(db, data), isError("EMAIL_NOT_VERIFIED"));
+  await db.visitorAccount.update({ where: { id: visitor.id }, data: { emailVerifiedAt: new Date() } });
   assert.equal((await loginVisitor(db, data)).id, visitor.id);
   const session = await createVisitorSession(db, visitor.id);
   assert.equal((await visitorSession(db, session.token))?.visitor.id, visitor.id);
@@ -183,8 +185,8 @@ test("visitor registration hashes passwords; login, session expiry and server-si
 test("orders are account-owned; matching email never claims historical orders; another account cannot replay an order", async () => {
   const data = input();
   const historical = await reserveOrder(db, data);
-  const a = await registerVisitor(db, { name: "Visitor A", email: data.customer.email, password: "Kata-Sandi-Uji-Panjang-123", consent: true });
-  const b = await registerVisitor(db, { name: "Visitor B", email: "other@example.test", password: "Kata-Sandi-Uji-Panjang-456", consent: true });
+  const a = await registerVisitor(db, { name: "Visitor A", email: data.customer.email, password: "Kata-Sandi-Uji-Panjang-123", whatsapp: "081234567890", consent: true });
+  const b = await registerVisitor(db, { name: "Visitor B", email: "other@example.test", password: "Kata-Sandi-Uji-Panjang-456", whatsapp: "081234567890", consent: true });
   await assert.rejects(ownedOrder(db, a.id, historical.orderNumber), isError("NOT_FOUND"));
   const next = { ...data, requestKey: randomUUID() };
   const order = await reserveOrder(db, next, new Date(), a.id);
@@ -283,7 +285,7 @@ test("refunded tickets and inactive staff cannot check in; staff sessions revoke
 });
 
 test("Google verified identity never links matching local email or accepts unverified email", async () => {
-  await registerVisitor(db, { name: "Local", email: "local@example.test", password: "Local-Sandi-Panjang-123", consent: true });
+  await registerVisitor(db, { name: "Local", email: "local@example.test", password: "Local-Sandi-Panjang-123", whatsapp: "081234567890", consent: true });
   await assert.rejects(googleVisitor(db, { sub: "google-sub", email: "local@example.test", email_verified: true }), isError("GOOGLE_LINK_REQUIRED"));
   await assert.rejects(googleVisitor(db, { sub: "google-sub", email: "new@example.test", email_verified: false }), isError("GOOGLE_LOGIN_FAILED"));
   const user = await googleVisitor(db, { sub: "google-sub", email: "new@example.test", email_verified: true, name: "Google User" });
@@ -293,7 +295,8 @@ test("Google verified identity never links matching local email or accepts unver
 });
 
 test("password reset is hashed, single-use under concurrency and revokes every visitor session", async () => {
-  const user = await registerVisitor(db, { name: "Reset", email: "reset@example.test", password: "Old-Sandi-Panjang-123", consent: true });
+  const user = await registerVisitor(db, { name: "Reset", email: "reset@example.test", password: "Old-Sandi-Panjang-123", whatsapp: "081234567890", consent: true });
+  await db.visitorAccount.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
   const session = await createVisitorSession(db, user.id);
   assert.equal(await createReset(db, "unknown@example.test"), null);
   const token = await createReset(db, "reset@example.test"); assert.ok(token);

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function TicketAdminPage() {
-  if (!(await isTicketAdmin())) redirect("/admin/login");
+  if (!(await isTicketAdmin())) redirect("/admin/check-in");
 
   let orders: StaffOrder[] = [];
   let summary: StaffSummary | null = null;

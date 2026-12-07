@@ -1,0 +1,80 @@
+{
+  "checkedAt": "2026-12-07T03:41:36.797457+00:00",
+  "branch": "feat/lup-booking-platform",
+  "baseCommit": "1bf6a3a",
+  "next": "16.4.6",
+  "prisma": "6.19.0",
+  "database": "127.0.0.1:55432/ticketing_auth_local",
+  "integration": {
+    "command": "npm run test:ticketing-auth",
+    "passed": 17,
+    "failed": 0
+  },
+  "browser": {
+    "command": "npm run test:ticketing-auth-browser",
+    "passed": 9,
+    "failed": 0
+  },
+  "typescript": "PASS",
+  "build": {
+    "command": "npm run ticketing:local -- build",
+    "status": "PASS",
+    "buildId": "MHwgoTDKHeXRhu3ytFZ3C"
+  },
+  "targetedLint": "PASS",
+  "fullLint": {
+    "status": "FAIL",
+    "errors": 3,
+    "warnings": 30,
+    "locations": [
+      "app/(site)/undangan/angklung-pride/ClientInvitation.tsx:105",
+      "app/(site)/undangan/angklung-pride/dashboard/page.tsx:74",
+      "app/(site)/undangan/angklung-pride/dashboard/page.tsx:198"
+    ]
+  },
+  "protectedFilesUnchanged": {
+    "proxy.ts": true,
+    "docs/subdomain-setup.md": true
+  },
+  "files": {
+    ".env.example": "45fd8b862462cd31aeec172b2d7089a02d9bf0d731d5d758874e99bad045405d",
+    ".gitignore": "0a232d8add978a5ed7a9ee5dedf9b8b8ca5e8b571bca3e5ffb8afbfa454789f7",
+    "app/(site)/(ticket-portal)/masuk/page.tsx": "f5c13d0c0ff01d445d1f5834a00e831121309990492b789dec412ecf38368aac",
+    "app/(site)/(ticket-portal)/masuk/verifikasi/page.tsx": "e2bbcd5f272ec4c20387157da1e587652e999392ec4143c0fd4e9df73ab56955",
+    "app/(site)/admin/tiket/katalog/page.tsx": "6cb7920d1f120c084bafb22b3067cde6e51b33a25cbc578d1ce11feb62262ce5",
+    "app/(site)/admin/tiket/page.tsx": "6163c6736d4cfa45530be5c4ce0853a8a96c46bac5a090c2a3e641c61c9ff6f4",
+    "app/(site)/api/staff/session/route.ts": "c4f75b1ce590b5b15eb2204a257417c6ab8fc0b60fe35c0c47a83065823cfdd6",
+    "app/(site)/api/staff/users/route.ts": "b9e20f203e8af4bb3ccc04017e691030260d0174eb4189f7273e0aec1090c844",
+    "app/(site)/api/ticketing/auth/[action]/route.ts": "9ed9f24b10f864514d5a0a10a78b1f25901627a5dc42e9ac93988ae9952e105b",
+    "app/(site)/api/ticketing/profile/route.ts": "fb8eaaa1182ede6a326f93c11ebe447c30b0f404ea8c7fec0ac1cbbaa743ed16",
+    "components/ticketing/EmailOtpForm.tsx": "11a4d03cc5ac51908a588e2f49be752982b5e613a5c6c26b657d98cca0b4a60a",
+    "components/ticketing/ProfileForm.tsx": "0c9c6c38517a6bef0020b012411d4b1f6b52921d660d58191206ba76a753ee8d",
+    "components/ticketing/VisitorAuthForm.tsx": "fc5db903d3639f8aa025d532b6bbd123db179677f8e9847475f26e341e3416a6",
+    "docs/ticketing-auth-local.md": "bfa24ace5fcc674d1600f7ef6bb9cf7eb5ce42bdddaf119525192cd617edfcba",
+    "eslint.config.mjs": "a3a981678d69f2b7dd4a60fe656a85e6234ff907c701dc7290a56f7a566edcd3",
+    "lib/ticketing/admin-access.ts": "1d9687a797290b5c93a91aa0a1b9fb3283d9c73685049b51336da6b874293970",
+    "lib/ticketing/auth-rate-limit.ts": "935301e0f9be9e86389da55ddb80a8d60e2642c95889e71c91734317eca791ce",
+    "lib/ticketing/booking-origin.ts": "b7d7eb494e86238f98a6d3809b74376ee209c2be89e4bd856a3c86599526b785",
+    "lib/ticketing/db.ts": "34a6966a8e20dcd2dc8df968c252a7a7325878694873fc5fac5478589fc8a22e",
+    "lib/ticketing/email-otp.ts": "810daee742be630bf81525bc75da6efe2672cc1fbf91bc36708eb8e34808d7d3",
+    "lib/ticketing/email.ts": "32b4c7e77baee6d2b0cab540359ca80b7f49bc11d8f81c4b6b30c2bdb8c1b374",
+    "lib/ticketing/http.ts": "5c1f704b4a2ad042280cc8df7a97bbc5230b545549b8ddd016f6672036cffa80",
+    "lib/ticketing/local-config.ts": "a77b83411886e85c864caf952f8474ee8c22445ff5f128bc1389f0490159e681",
+    "lib/ticketing/password-reset.ts": "e6d8659b7890060b25246db2afcba28d3dfb205e969842f10ce5c1572e20a52e",
+    "lib/ticketing/staff-auth.ts": "4340e69b1f56f80cda5beb28b5f79a33c81d5d3781ab9b399862e80acd13c2ea",
+    "lib/ticketing/visitor-auth.ts": "8842af695ecda16964ee1c825f27a9f5c8f42466846a4e30a2c65566f52bb98f",
+    "package-lock.json": "c0e440baf91aa3881203380d6d9360ca533cf3657c816451c3af1b49d4a9bdbd",
+    "package.json": "1704eb24a0e51b47d2c77f30fba49b76f489ebfdf8011b667d27135488307c8b",
+    "prisma/migrations/20261207090000_visitor_email_otp/migration.sql": "92625532bb9b4d6fde64faabcc4f30e0866b68dd93202f826b4b3ee4d09f8d97",
+    "prisma/schema.prisma": "e5cee1380e84bda1c0880ff1e469651430d0a7388c5a720b1ed2536ce2829912",
+    "scripts/lib/ticketing-local-env.mjs": "3733c4c66884e4cb8dd65c21019b91f7cfa00a25ff23b76272c61adf75565a81",
+    "scripts/test-ticketing-auth-browser.mjs": "118ecdf22cbb97d649e0a56b35af096aab712000846bfe191648d8ca27d79b78",
+    "scripts/ticketing-auth-cleanup.mjs": "14d4be9e1270f701961388a84be5253fbe1126616f886b47ebc78108c20e105c",
+    "scripts/ticketing-local.mjs": "16c8e068b96155134ba802f5971953f38d1d855541e4d50f08e935437e8d4d4d",
+    "scripts/ticketing-user.mjs": "75deeb395e9023cbde4213e94355e1f58ad68c40f179c97ccba3cb151828c6f2",
+    "tests/ticketing-auth.test.ts": "c47a150872f3bfbb9d58accd83f6cc10f2aaba5c0bed54c7a5d74c0540eaa65b",
+    "tests/ticketing-orders.test.ts": "af017b936b849af2b1fca3a8aed1e388cab77c5f603c07fe6c61fcaa8f6064f5",
+    "tsconfig.booking-tests.json": "c2b2c9c4d8744788a904bd35d96bc3e48b9b7faf6909f5267264cd4747b5ac44",
+    "tsconfig.json": "9b18b27aec8db808268a60849d4a00c30f33c3011de5b180bd4bb04593e90f8b"
+  }
+}

@@ -16,3 +16,8 @@ export async function loginStaff(db: PrismaClient, email: string, password: stri
   await db.staffSession.create({ data: { tokenHash: digest(token), userId: user.id, expiresAt: new Date(Date.now() + 8 * 3600000) } });
   return token;
 }
+
+export async function ticketAdminSession(db: PrismaClient, token?: string) {
+  const session = await staffSession(db, token);
+  return session?.role === "ADMIN" ? session : null;
+}
