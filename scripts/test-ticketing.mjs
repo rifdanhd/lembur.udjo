@@ -37,7 +37,7 @@ try {
   run(process.execPath, ["node_modules/prisma/build/index.js", "migrate", "deploy"]);
   // Every suite shares one disposable database and resets all tables per test,
   // so files must run sequentially or their resets deadlock each other.
-  const tests = run(process.execPath, ["--import", "tsx", "--test", "--test-concurrency=1", "--test-reporter=tap", "tests/ticketing-security.test.ts", "tests/ticketing-orders.test.ts", "tests/ticketing-cart.test.ts", "tests/subdomain-routing.test.ts"], { stdio: "pipe" });
+  const tests = run(process.execPath, ["--import", "tsx", "--test", "--test-concurrency=1", "--test-reporter=tap", "tests/ticketing-security.test.ts", "tests/ticketing-orders.test.ts", "tests/ticketing-cart.test.ts", "tests/ticketing-checkin.test.ts", "tests/subdomain-routing.test.ts"], { stdio: "pipe" });
   process.exitCode = tests.status ?? 1;
 } catch (error) {
   console.error(error.message);

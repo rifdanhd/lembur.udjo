@@ -66,6 +66,11 @@ enum TicketStatus {
   CANCELLED
 }
 
+enum WristbandStatus {
+  ISSUED
+  VOID
+}
+
 model User {
   id          String      @id @default(cuid())
   name        String?
@@ -75,6 +80,9 @@ model User {
   passwordHash String?
   sessions    StaffSession[]
   checkIns    CheckIn[]
+  issuedWristbands Wristband[]
+  offlineAssignments OfflineAssignment[] @relation("OfflineStaff")
+  offlineCreated OfflineAssignment[] @relation("OfflineCreatedBy")
   auditLogs   AuditLog[]
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
@@ -184,6 +192,7 @@ model Schedule {
   active      Boolean     @default(true)
   orderItems  OrderItem[]
   products    ProductSchedule[]
+  offlineAssignments OfflineAssignment[]
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
@@ -361,6 +370,7 @@ model Ticket {
   issuedAt    DateTime     @default(now())
   usedAt      DateTime?
   checkIn     CheckIn?
+  wristband   Wristband?
 
   @@index([orderId, status])
 }
@@ -373,6 +383,65 @@ model CheckIn {
   checkedBy   User?    @relation(fields: [checkedById], references: [id], onDelete: SetNull)
   checkedAt   DateTime @default(now())
   source      String?
+}
+
+// One physical wristband per checked-in ticket. The code may come from
+// pre-printed stock or be generated at the gate; it is never reused.
+model Wristband {
+  id         String          @id @default(cuid())
+  code       String          @unique
+  ticketId   String          @unique
+  ticket     Ticket          @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  status     WristbandStatus @default(ISSUED)
+  issuedById String?
+  issuedBy   User?           @relation(fields: [issuedById], references: [id], onDelete: SetNull)
+  issuedAt   DateTime        @default(now())
+  voidedAt   DateTime?
+
+  @@index([issuedById])
+  // One assignment per ticket distribution (date + session). The token is
+  // handed to exactly one device, bound on first download, and never shown again.
+}
+
+model OfflineAssignment {
+  id          String   @id @default(cuid())
+  label       String
+  scheduleId  String
+  schedule    Schedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+  date        DateTime @db.Date
+  session     String
+  staffId     String
+  staff       User     @relation("OfflineStaff", fields: [staffId], references: [id], onDelete: Restrict)
+  createdById String
+  createdBy   User     @relation("OfflineCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  tokenHash   String   @unique
+  deviceId    String?
+  boundAt     DateTime?
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime @default(now())
+  events      OfflineCheckIn[]
+
+  @@index([date, session])
+  @@index([staffId, createdAt])
+}
+
+// Append-only ledger of offline events received from the gate device. The
+// (assignmentId, clientEventId) pair makes replay idempotent.
+model OfflineCheckIn {
+  id            String   @id @default(cuid())
+  assignmentId  String
+  assignment    OfflineAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  clientEventId String
+  code          String
+  checkedAt     DateTime
+  receivedAt    DateTime @default(now())
+  wristband     String?
+  result        String
+  reason        String?
+
+  @@unique([assignmentId, clientEventId])
+  @@index([assignmentId, receivedAt])
 }
 
 model AuditLog {
