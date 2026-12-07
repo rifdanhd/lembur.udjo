@@ -180,6 +180,21 @@ export async function startCheckout(db: PrismaClient, order: FullOrder, customer
   }
 }
 
+// Safe resume: startCheckout only claims a payment row whose checkoutStartedAt
+// is still null, so this can create a link when the first attempt never
+// happened, but can never duplicate a gateway transaction that may exist.
+export async function resumeCheckout(db: PrismaClient, orderNumber: string, provider: CheckoutProvider, now = new Date()) {
+  await expireOrder(db, orderNumber, now);
+  const order = await db.order.findUnique({ where: { orderNumber }, include: includeOrder });
+  if (!order) throw new BookingError("NOT_FOUND", 404);
+  if (order.status === "PENDING" && order.expiresAt > now) {
+    const customer = await db.customer.findUnique({ where: { id: order.customerId }, select: { name: true, email: true, whatsapp: true } });
+    if (!customer) throw new BookingError("NOT_FOUND", 404);
+    await startCheckout(db, order, { ...customer, whatsapp: customer.whatsapp || "" }, provider);
+  }
+  return receipt(db, orderNumber);
+}
+
 export async function receipt(db: PrismaClient, orderNumber: string): Promise<Receipt> {
   await expireOrder(db, orderNumber);
   const order = await db.order.findUnique({ where: { orderNumber }, include: includeOrder });

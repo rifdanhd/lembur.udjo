@@ -2,7 +2,7 @@ import { after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
-import { reserveOrder, expireOrder, applyPaymentStatus, receipt, catalog, startCheckout, rateLimit, type CheckoutProvider } from "../lib/ticketing/orders";
+import { reserveOrder, expireOrder, applyPaymentStatus, receipt, catalog, startCheckout, resumeCheckout, rateLimit, type CheckoutProvider } from "../lib/ticketing/orders";
 import { processNotification } from "../lib/ticketing/midtrans";
 import { BookingError } from "../lib/ticketing/security";
 import type { CheckoutInput, ProviderStatus } from "../lib/ticketing/validation";
@@ -146,6 +146,40 @@ test("gateway timeout never retries a possibly created payment or releases its q
   assert.equal(calls, 1);
   assert.equal((await db.schedule.findUniqueOrThrow({ where: { id: scheduleId } })).reserved, 2);
   assert.equal((await receipt(db, order.orderNumber)).status, "PENDING");
+});
+
+test("payment link is created on resume only when checkout was never attempted", async () => {
+  const order = await reserveOrder(db, input(2));
+  let calls = 0;
+  const provider: CheckoutProvider = { async create() { calls++; return "https://app.sandbox.midtrans.com/snap/v4/redirection/abc123"; }, async status() { return null; } };
+  const first = await resumeCheckout(db, order.orderNumber, provider);
+  assert.equal(calls, 1);
+  assert.equal(first.checkoutUrl, "https://app.sandbox.midtrans.com/snap/v4/redirection/abc123");
+  const second = await resumeCheckout(db, order.orderNumber, provider);
+  assert.equal(calls, 1);
+  assert.equal(second.checkoutUrl, first.checkoutUrl);
+});
+
+test("payment resume never duplicates a gateway attempt whose outcome is unknown", async () => {
+  const order = await reserveOrder(db, input());
+  let calls = 0;
+  const provider: CheckoutProvider = { async create() { calls++; throw new Error("timeout"); }, async status() { return null; } };
+  await startCheckout(db, order, input().customer, provider);
+  const resumed = await resumeCheckout(db, order.orderNumber, provider);
+  assert.equal(calls, 1);
+  assert.equal(resumed.status, "PENDING");
+  assert.equal(resumed.checkoutUrl, null);
+});
+
+test("payment resume on an expired order expires it without contacting the gateway", async () => {
+  const order = await reserveOrder(db, input());
+  let calls = 0;
+  const provider: CheckoutProvider = { async create() { calls++; return "unused"; }, async status() { return null; } };
+  const later = new Date(order.expiresAt.getTime() + 1);
+  const resumed = await resumeCheckout(db, order.orderNumber, provider, later);
+  assert.equal(calls, 0);
+  assert.equal(resumed.status, "EXPIRED");
+  assert.equal((await db.schedule.findUniqueOrThrow({ where: { id: scheduleId } })).reserved, 0);
 });
 
 test("buyer cannot overwrite another customer's profile and receipts never expose customer PII or QR secrets", async () => {

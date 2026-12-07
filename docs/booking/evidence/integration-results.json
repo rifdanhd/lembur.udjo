@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-07T08:12:05.263Z",
+  "runAt": "2026-12-07T08:39:16.091Z",
   "database": "Disposable local PostgreSQL; never the shared database",
   "provider": "Stubbed provider responses in integration suite",
   "exitCode": 0,
@@ -209,195 +209,216 @@
     },
     {
       "id": "INT-30",
+      "scenario": "payment link is created on resume only when checkout was never attempted",
+      "expected": "payment link is created on resume only when checkout was never attempted",
+      "actual": "All assertions passed on disposable local PostgreSQL",
+      "status": "PASS"
+    },
+    {
+      "id": "INT-31",
+      "scenario": "payment resume never duplicates a gateway attempt whose outcome is unknown",
+      "expected": "payment resume never duplicates a gateway attempt whose outcome is unknown",
+      "actual": "All assertions passed on disposable local PostgreSQL",
+      "status": "PASS"
+    },
+    {
+      "id": "INT-32",
+      "scenario": "payment resume on an expired order expires it without contacting the gateway",
+      "expected": "payment resume on an expired order expires it without contacting the gateway",
+      "actual": "All assertions passed on disposable local PostgreSQL",
+      "status": "PASS"
+    },
+    {
+      "id": "INT-33",
       "scenario": "buyer cannot overwrite another customer's profile and receipts never expose customer PII or QR secrets",
       "expected": "buyer cannot overwrite another customer's profile and receipts never expose customer PII or QR secrets",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-31",
+      "id": "INT-34",
       "scenario": "database rate limiting remains atomic under concurrent requests",
       "expected": "database rate limiting remains atomic under concurrent requests",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-32",
+      "id": "INT-35",
       "scenario": "visitor registration hashes passwords; login, session expiry and server-side revocation work",
       "expected": "visitor registration hashes passwords; login, session expiry and server-side revocation work",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-33",
+      "id": "INT-36",
       "scenario": "orders are account-owned; matching email never claims historical orders; another account cannot replay an order",
       "expected": "orders are account-owned; matching email never claims historical orders; another account cannot replay an order",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-34",
+      "id": "INT-37",
       "scenario": "date-specific prices, product sessions and checkout share authoritative configuration",
       "expected": "date-specific prices, product sessions and checkout share authoritative configuration",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-35",
+      "id": "INT-38",
       "scenario": "disabled and unconfigured product sessions cannot bypass checkout, including stale carts",
       "expected": "disabled and unconfigured product sessions cannot bypass checkout, including stale carts",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-36",
+      "id": "INT-39",
       "scenario": "earliest available day skips sold out dates; unavailable days have no invented price; WIB boundary",
       "expected": "earliest available day skips sold out dates; unavailable days have no invented price; WIB boundary",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-37",
+      "id": "INT-40",
       "scenario": "admin cannot shrink held quota or move a reserved session; price constraints and audit are persisted",
       "expected": "admin cannot shrink held quota or move a reserved session; price constraints and audit are persisted",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-38",
+      "id": "INT-41",
       "scenario": "paid tickets are item-bound, downloadable PDFs contain QR; unpaid orders cannot download",
       "expected": "paid tickets are item-bound, downloadable PDFs contain QR; unpaid orders cannot download",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-39",
+      "id": "INT-42",
       "scenario": "concurrent QR/manual check-in permits exactly one entry and records individual staff",
       "expected": "concurrent QR/manual check-in permits exactly one entry and records individual staff",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-40",
+      "id": "INT-43",
       "scenario": "refunded tickets and inactive staff cannot check in; staff sessions revoke immediately",
       "expected": "refunded tickets and inactive staff cannot check in; staff sessions revoke immediately",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-41",
+      "id": "INT-44",
       "scenario": "Google verified identity never links matching local email or accepts unverified email",
       "expected": "Google verified identity never links matching local email or accepts unverified email",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-42",
+      "id": "INT-45",
       "scenario": "password reset is hashed, single-use under concurrency and revokes every visitor session",
       "expected": "password reset is hashed, single-use under concurrency and revokes every visitor session",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-43",
+      "id": "INT-46",
       "scenario": "configured categories, program photo and policy come from DB; inactive category closes checkout",
       "expected": "configured categories, program photo and policy come from DB; inactive category closes checkout",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-44",
+      "id": "INT-47",
       "scenario": "email outbox is committed once per booking/payment/ticket event and disabled provider is harmless",
       "expected": "email outbox is committed once per booking/payment/ticket event and disabled provider is harmless",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-45",
+      "id": "INT-48",
       "scenario": "provider delivery failure never reverses paid status or blocks PDF; worker claims are atomic and retry idempotently",
       "expected": "provider delivery failure never reverses paid status or blocks PDF; worker claims are atomic and retry idempotently",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-46",
+      "id": "INT-49",
       "scenario": "stale mail is not retried past the provider dedupe window; late settlement does not announce tickets",
       "expected": "stale mail is not retried past the provider dedupe window; late settlement does not announce tickets",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-47",
+      "id": "INT-50",
       "scenario": "check-in history exposes staff/time/source and order reference without QR secrets",
       "expected": "check-in history exposes staff/time/source and order reference without QR secrets",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-48",
+      "id": "INT-51",
       "scenario": "deny, failure and cancel release pending capacity once and never issue tickets",
       "expected": "deny, failure and cancel release pending capacity once and never issue tickets",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-49",
+      "id": "INT-52",
       "scenario": "checkout rejects client pricing, fractional/negative quantities, duplicate lines, missing consent and totals above 20",
       "expected": "checkout rejects client pricing, fractional/negative quantities, duplicate lines, missing consent and totals above 20",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-50",
+      "id": "INT-53",
       "scenario": "same-origin checks reject missing, opaque and sibling origins even behind TLS termination",
       "expected": "same-origin checks reject missing, opaque and sibling origins even behind TLS termination",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-51",
+      "id": "INT-54",
       "scenario": "request body limit works without Content-Length and rejects invalid JSON",
       "expected": "request body limit works without Content-Length and rejects invalid JSON",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-52",
+      "id": "INT-55",
       "scenario": "order capabilities are scope-bound and signature verification rejects tampering",
       "expected": "order capabilities are scope-bound and signature verification rejects tampering",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-53",
+      "id": "INT-56",
       "scenario": "checkout redirects allow only the sandbox hosted payment domain",
       "expected": "checkout redirects allow only the sandbox hosted payment domain",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-54",
+      "id": "INT-57",
       "scenario": "production keys and missing settings cannot enable sandbox sales",
       "expected": "production keys and missing settings cannot enable sandbox sales",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-55",
+      "id": "INT-58",
       "scenario": "cart planning rejects impossible dates and oversized or duplicate selections; account redirect stays internal",
       "expected": "cart planning rejects impossible dates and oversized or duplicate selections; account redirect stays internal",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-56",
+      "id": "INT-59",
       "scenario": "sandbox request returns to the account order page and shares the server reservation deadline",
       "expected": "sandbox request returns to the account order page and shares the server reservation deadline",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-57",
+      "id": "INT-60",
       "scenario": "notification override is HTTPS-only and refuses shared DBs or a missing isolated-test flag",
       "expected": "notification override is HTTPS-only and refuses shared DBs or a missing isolated-test flag",
       "actual": "All assertions passed on disposable local PostgreSQL",
