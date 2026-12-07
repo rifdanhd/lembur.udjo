@@ -49,12 +49,14 @@ export async function expireDueOrders(db: PrismaClient, now = new Date()) {
 export async function catalog(db: PrismaClient, checkoutEnabled: boolean, now = new Date()): Promise<Catalog> {
   await expireDueOrders(db, now);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(now);
-  const [products, sessions, categories] = await Promise.all([
+  const [products, sessions, categories, closed] = await Promise.all([
     db.product.findMany({ where: { active: true, price: { gt: 0 }, OR: [{ categoryId: null }, { category: { active: true } }] }, select: { id: true, name: true, description: true, price: true, type: true, categoryId: true, imagePath: true, policy: true, schedules: { select: { scheduleId: true, price: true, active: true } } }, orderBy: { price: "asc" } }),
     db.schedule.findMany({ where: { active: true, date: { gte: new Date(`${today}T00:00:00Z`) } }, orderBy: [{ date: "asc" }, { session: "asc" }], take: 1000 }),
     db.bookingCategory.findMany({ where: { active: true }, select: { id: true, slug: true, name: true, description: true, image: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
+    db.closedDate.findMany({ where: { date: { gte: new Date(`${today}T00:00:00Z`) } }, select: { date: true } }),
   ]);
-  const schedules = sessions.filter((s) => sessionStarts(s.date, s.session) > now.getTime()).map((s) => ({ id: s.id, date: s.date.toISOString().slice(0, 10), session: s.session, available: Math.max(0, s.capacity - s.reserved - s.sold) }));
+  const closedDays = new Set(closed.map((entry) => entry.date.toISOString().slice(0, 10)));
+  const schedules = sessions.filter((s) => sessionStarts(s.date, s.session) > now.getTime() && !closedDays.has(s.date.toISOString().slice(0, 10))).map((s) => ({ id: s.id, date: s.date.toISOString().slice(0, 10), session: s.session, available: Math.max(0, s.capacity - s.reserved - s.sold) }));
   return { state: products.length && schedules.length ? "available" : "not_open", sandbox: true, checkoutEnabled, categories,
     products: products.map(({ schedules: prices, ...product }) => ({ ...product, ...(prices.length ? { schedulePrices: prices } : {}) })), schedules };
 }
@@ -74,6 +76,8 @@ export async function reserveOrder(db: PrismaClient, input: CheckoutInput, now =
     await tx.$queryRaw`SELECT id FROM "ticketing"."Schedule" WHERE id = ${input.scheduleId} FOR UPDATE`;
     const schedule = await tx.schedule.findUnique({ where: { id: input.scheduleId } });
     if (!schedule?.active || !(sessionStarts(schedule.date, schedule.session) > now.getTime())) throw new BookingError("SCHEDULE_UNAVAILABLE", 409);
+    const closed = await tx.closedDate.findUnique({ where: { date: new Date(`${schedule.date.toISOString().slice(0, 10)}T00:00:00Z`) }, select: { id: true } });
+    if (closed) throw new BookingError("DATE_CLOSED", 409);
     const quantity = input.items.reduce((sum, item) => sum + item.quantity, 0);
     if (schedule.capacity - schedule.reserved - schedule.sold < quantity) throw new BookingError("QUOTA_FULL", 409);
     let products = await tx.product.findMany({ where: { id: { in: input.items.map((item) => item.productId) }, active: true, price: { gt: 0 }, OR: [{ categoryId: null }, { category: { active: true } }] } });

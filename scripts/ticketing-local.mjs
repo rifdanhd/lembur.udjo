@@ -49,6 +49,8 @@ if (action === 'up') {
   else if (action === 'dev') command = [process.execPath, ['node_modules/next/dist/bin/next', 'dev', '--webpack', '--hostname', '127.0.0.1', '--port', '3001']];
   else if (action === 'build') command = [process.execPath, ['node_modules/next/dist/bin/next', 'build', '--webpack']];
   else if (action === 'test') command = [process.execPath, ['--conditions=react-server', '--import', 'tsx', '--test', '--test-concurrency=1', 'tests/ticketing-auth.test.ts']];
+  else if (action === 'capacity') command = [process.execPath, ['--conditions=react-server', '--import', 'tsx', '--test', '--test-concurrency=1', 'tests/ticketing-capacity.test.ts']];
+  else if (action === 'seed-schedules') command = [process.execPath, ['--import', 'tsx', 'scripts/ticketing-seed-schedules.mjs', ...process.argv.slice(3)]];
   else if (action === 'browser') command = [process.execPath, ['--import', 'tsx', 'scripts/test-ticketing-auth-browser.mjs']];
   else if (action === 'cleanup') command = [process.execPath, ['--import', 'tsx', 'scripts/ticketing-auth-cleanup.mjs']];
   else if (action === 'user') command = [process.execPath, ['--import', 'tsx', 'scripts/ticketing-user.mjs', ...process.argv.slice(3)]];
