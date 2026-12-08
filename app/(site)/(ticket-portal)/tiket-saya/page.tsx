@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PortalTitle, LoginPrompt } from "@/components/ticketing/PortalShared";
+import { SandboxBanner } from "@/components/ticketing/SandboxBanner";
 import { currentVisitor } from "@/lib/ticketing/visitor-server";
 import { ticketingDb } from "@/lib/ticketing/db";
 import { Ticket, Download, ArrowRight } from "lucide-react";
@@ -10,7 +11,7 @@ export default async function MyTicketsPage() {
   const tickets = await ticketingDb().ticket.findMany({ where: { order: { visitorId: visitor.id } }, orderBy: { issuedAt: "desc" }, take: 100, select: { code: true, status: true, issuedAt: true, order: { select: { orderNumber: true, items: { select: { productName: true, schedule: { select: { date: true, session: true } } } } } } } });
   const labels: Record<string,string> = { ISSUED: "Tiket aktif", USED: "Sudah digunakan", CANCELLED: "Tidak berlaku" };
   const badgeTone: Record<string,string> = { ISSUED: "border-emerald-100 bg-emerald-50 text-emerald-800", USED: "border-stone-100 bg-stone-50 text-stone-600", CANCELLED: "border-rose-100 bg-rose-50 text-rose-700" };
-  return <><PortalTitle title="Tiket saya" description="Simpan kode tiket dan periksa informasi kunjungan. Hanya tiket milik akunmu yang ditampilkan." />{tickets.length ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{tickets.map(ticket => <article key={ticket.code} className="relative overflow-hidden rounded-2xl border border-bamboo/20 bg-white p-6 sm:p-8 hover:shadow-lg hover:border-bamboo/40 transition-all">
+  return <><PortalTitle title="Tiket saya" description="Simpan kode tiket dan periksa informasi kunjungan. Hanya tiket milik akunmu yang ditampilkan." /><SandboxBanner />{tickets.length ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{tickets.map(ticket => <article key={ticket.code} className="relative overflow-hidden rounded-2xl border border-bamboo/20 bg-white p-6 sm:p-8 hover:shadow-lg hover:border-bamboo/40 transition-all">
     <div className="absolute top-4 right-4 flex items-center gap-2 rounded-full border border-bamboo/10 bg-white px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-forest"><span className={`inline-block size-1.5 rounded-full ${badgeTone[ticket.status] === "border-emerald-100 bg-emerald-50 text-emerald-800" ? "bg-emerald-500" : badgeTone[ticket.status] === "border-stone-100 bg-stone-50 text-stone-600" ? "bg-stone-400" : "bg-rose-400"}`} aria-hidden="true" /><span>{labels[ticket.status]}</span></div>
     <h2 className="mt-6 break-all font-mono text-sm font-semibold text-forest">{ticket.code}</h2>
     <p className="mt-3 text-xs leading-6 text-stone-600">{ticket.order.items.map(item => item.productName).join(", ")}</p>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PortalTitle, LoginPrompt } from "@/components/ticketing/PortalShared";
 import { OrderStatus } from "@/components/ticketing/PortalFlow";
+import { SandboxBanner } from "@/components/ticketing/SandboxBanner";
 import { currentVisitor } from "@/lib/ticketing/visitor-server";
 import { ticketingDb } from "@/lib/ticketing/db";
 import { ownedOrder } from "@/lib/ticketing/visitor-auth";
@@ -21,5 +22,5 @@ export default async function StatusPage({ params }: { params: Promise<{ orderNu
   const db = ticketingDb();
   const receiptData = await receipt(db, orderNumber);
   const cancellation = await cancellationInfo(db, orderNumber);
-  return <><PortalTitle title="Status pesanan" description="Periksa konfirmasi dan batas pembayaran pesananmu di sini." /><OrderStatus initial={receiptData} cancellation={cancellation} /></>;
+  return <><PortalTitle title="Status pesanan" description="Periksa konfirmasi dan batas pembayaran pesananmu di sini." /><SandboxBanner /><OrderStatus initial={receiptData} cancellation={cancellation} /></>;
 }

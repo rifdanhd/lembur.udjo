@@ -12,8 +12,8 @@ export async function ticketPdf(order: TicketOrder): Promise<Buffer> {
     document.addPage();
     document.rect(0, 0, 420, 100).fill("#0d2317");
     document.fillColor("#f7f5f0").fontSize(20).text("Lembur Udjo", 32, 28).fontSize(12).text("Parahyangan · E-Tiket", 32, 55);
-    document.fillColor("#8b6914").fontSize(11).text("SIMULASI SANDBOX", 32, 119);
-    document.fillColor("#0d2317").fontSize(10).text("Tidak berlaku untuk masuk kawasan.", 32, 137);
+    document.fillColor("#8b6914").fontSize(11).text("MODE UJI COBA: pembayaran tidak nyata", 32, 119);
+    document.fillColor("#0d2317").fontSize(10).text("Tiket Sandbox — simulasi, tidak berlaku untuk masuk kawasan.", 32, 137);
     document.fontSize(10).text(`Reservasi: ${order.orderNumber}`, 32, 165).text(`Tiket: ${ticket.code}`, 32, 183).text(`Status: ${ticket.status}`, 32, 201);
     const items = ticket.orderItem ? [ticket.orderItem] : order.items;
     let y = 228;
