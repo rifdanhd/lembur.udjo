@@ -147,10 +147,11 @@ export async function reserveOrder(db: PrismaClient, input: CheckoutInput, now =
     if (!Number.isSafeInteger(totalAmount) || totalAmount <= 0 || totalAmount > 1_000_000_000) throw new BookingError("INVALID_TOTAL");
     // Existing customer profiles are never overwritten by an unauthenticated buyer.
     const customer = await tx.customer.upsert({ where: { email: input.customer.email }, update: {}, create: input.customer });
+    const sandbox = process.env.TICKETING_SANDBOX_ENABLED === "true";
     const order = await tx.order.create({
       data: { orderNumber: `LU-${randomBytes(12).toString("hex")}`, customerId: customer.id, visitorId, totalAmount,
         requestKeyHash, requestHash, expiresAt: new Date(now.getTime() + 15 * 60_000),
-        capacityDay: prepared.day, capacityDemands: prepared.demands as unknown as Prisma.InputJsonValue,
+        capacityDay: prepared.day, capacityDemands: prepared.demands as unknown as Prisma.InputJsonValue, isSandbox: sandbox,
         items: { create: items }, payments: { create: { provider: "midtrans-sandbox", amount: totalAmount } } }, include: includeOrder,
     });
     await queueBookingEmail(tx, order.id, input.customer.email, "RESERVATION");
@@ -221,7 +222,7 @@ export async function applyPaymentStatus(db: PrismaClient, status: ProviderStatu
       if (late && order.status === "PENDING") await releaseHeldCapacity(tx, order);
       if (!late) {
         await commitHeldCapacity(tx, order);
-        await tx.ticket.createMany({ data: order.items.flatMap(item => Array.from({ length: item.quantity }, () => ({ orderId: order.id, orderItemId: item.id, code: `LUT-${randomBytes(12).toString("hex")}`, qrToken: randomBytes(32).toString("hex") }))) });
+        await tx.ticket.createMany({ data: order.items.flatMap(item => Array.from({ length: item.quantity }, () => ({ orderId: order.id, orderItemId: item.id, isSandbox: order.isSandbox, code: `LUT-${randomBytes(12).toString("hex")}`, qrToken: randomBytes(32).toString("hex") }))) });
       }
       await tx.order.update({ where: { id: order.id }, data: { status: late ? "PAYMENT_REVIEW" : "PAID", paidAt: now } });
       await tx.payment.update({ where: { id: payment.id }, data: { status: "SETTLED", providerPaymentId: status.transaction_id, paidAt: now } });

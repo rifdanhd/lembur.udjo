@@ -446,3 +446,61 @@ test("deny, failure and cancel release pending capacity once and never issue tic
     assert.equal((await db.schedule.findUniqueOrThrow({ where: { id: scheduleId } })).reserved, 0);
   }
 });
+
+test("pesanan sandbox disimpan dengan isSandbox=true dan tiket mewarisi penanda", async () => {
+  const previous = process.env.TICKETING_SANDBOX_ENABLED;
+  try {
+    process.env.TICKETING_SANDBOX_ENABLED = "true";
+    const order = await reserveOrder(db, input(2));
+    assert.equal(order.isSandbox, true);
+    await applyPaymentStatus(db, status(order));
+    const tickets = await db.ticket.findMany({ where: { orderId: order.id } });
+    assert.equal(tickets.length, 2);
+    assert.ok(tickets.every((ticket) => ticket.isSandbox === true));
+  } finally {
+    if (previous === undefined) delete process.env.TICKETING_SANDBOX_ENABLED;
+    else process.env.TICKETING_SANDBOX_ENABLED = previous;
+  }
+});
+
+test("pesanan non-sandbox menyimpan isSandbox=false dan tiketnya juga false", async () => {
+  const previous = process.env.TICKETING_SANDBOX_ENABLED;
+  try {
+    delete process.env.TICKETING_SANDBOX_ENABLED;
+    const order = await reserveOrder(db, input(2));
+    assert.equal(order.isSandbox, false);
+    await applyPaymentStatus(db, status(order));
+    const tickets = await db.ticket.findMany({ where: { orderId: order.id } });
+    assert.equal(tickets.length, 2);
+    assert.ok(tickets.every((ticket) => ticket.isSandbox === false));
+  } finally {
+    if (previous === undefined) delete process.env.TICKETING_SANDBOX_ENABLED;
+    else process.env.TICKETING_SANDBOX_ENABLED = previous;
+  }
+});
+
+test("email dry-run saat sandbox aktif dan penerima di luar allowlist: status DRY_RUN, tidak ada transport yang dipanggil", async () => {
+  const prevSandbox = process.env.TICKETING_SANDBOX_ENABLED;
+  const prevAllowlist = process.env.TICKETING_SANDBOX_EMAIL_ALLOWLIST;
+  let transportCalled = false;
+  try {
+    process.env.TICKETING_SANDBOX_ENABLED = "true";
+    process.env.TICKETING_SANDBOX_EMAIL_ALLOWLIST = "diizinkan@example.test";
+    const data = input(2);
+    const order = await reserveOrder(db, data);
+    await applyPaymentStatus(db, status(order));
+    const transport = { async send() { transportCalled = true; return { id: "x" }; } };
+    const result = await dispatchEmails(db, transport);
+    assert.equal(result.dryRun, 3);
+    assert.equal(transportCalled, false);
+    const emails = await db.emailDelivery.findMany({ where: { orderId: order.id }, orderBy: { kind: "asc" } });
+    assert.equal(emails.length, 3);
+    assert.ok(emails.every(e => e.state === "DRY_RUN"));
+    assert.ok(emails.every(e => e.providerMessageId?.startsWith("dry-run-")));
+  } finally {
+    if (prevSandbox === undefined) delete process.env.TICKETING_SANDBOX_ENABLED;
+    else process.env.TICKETING_SANDBOX_ENABLED = prevSandbox;
+    if (prevAllowlist === undefined) delete process.env.TICKETING_SANDBOX_EMAIL_ALLOWLIST;
+    else process.env.TICKETING_SANDBOX_EMAIL_ALLOWLIST = prevAllowlist;
+  }
+});
