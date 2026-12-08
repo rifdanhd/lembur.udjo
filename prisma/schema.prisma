@@ -241,6 +241,7 @@ model Order {
   // Capacity ledger hold transferred from the cart (or reserved directly).
   capacityDay   String?
   capacityDemands Json?
+  isSandbox     Boolean     @default(false)
   items       OrderItem[]
   payments    Payment[]
   tickets     Ticket[]
@@ -251,6 +252,7 @@ model Order {
   @@index([customerId, createdAt])
   @@index([status, expiresAt])
   @@index([visitorId, createdAt])
+  @@index([isSandbox])
 }
 
 model VisitorAccount {
@@ -366,6 +368,7 @@ model Ticket {
   orderItem   OrderItem? @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
   code        String       @unique
   qrToken     String       @unique
+  isSandbox   Boolean      @default(false)
   status      TicketStatus @default(ISSUED)
   issuedAt    DateTime     @default(now())
   usedAt      DateTime?
@@ -373,6 +376,7 @@ model Ticket {
   wristband   Wristband?
 
   @@index([orderId, status])
+  @@index([isSandbox])
 }
 
 model CheckIn {
