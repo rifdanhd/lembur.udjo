@@ -1,7 +1,7 @@
 import { after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type CapacityDimension } from "@prisma/client";
 import { reserveOrder, expireOrder, applyPaymentStatus, receipt, catalog, startCheckout, resumeCheckout, rateLimit, type CheckoutProvider } from "../lib/ticketing/orders";
 import { processNotification } from "../lib/ticketing/midtrans";
 import { BookingError } from "../lib/ticketing/security";
@@ -476,6 +476,92 @@ test("pesanan non-sandbox menyimpan isSandbox=false dan tiketnya juga false", as
   } finally {
     if (previous === undefined) delete process.env.TICKETING_SANDBOX_ENABLED;
     else process.env.TICKETING_SANDBOX_ENABLED = previous;
+  }
+});
+
+async function getScheduleDay(scheduleIdParam: string): Promise<string> {
+  const s = await db.schedule.findUnique({ where: { id: scheduleIdParam } });
+  return s!.date.toISOString().slice(0, 10);
+}
+
+test("order sandbox memakai kuota publik yang sama; setelah pembersihan capacityUsage kembali ke awal", async () => {
+  const prevSandbox = process.env.TICKETING_SANDBOX_ENABLED;
+  try {
+    process.env.TICKETING_SANDBOX_ENABLED = "true";
+    const day = await getScheduleDay(scheduleId);
+    const before = await db.capacityUsage.findUnique({
+      where: { day_dimension_refId: { day, dimension: "SCHEDULE", refId: scheduleId } },
+    });
+    const beforeReserved = before?.reserved ?? 0;
+    const beforeSold = before?.sold ?? 0;
+
+    const order = await reserveOrder(db, input(2));
+    assert.equal(order.isSandbox, true);
+
+    const afterReserve = await db.capacityUsage.findUnique({
+      where: { day_dimension_refId: { day, dimension: "SCHEDULE", refId: scheduleId } },
+    });
+    assert.equal(afterReserve!.reserved, beforeReserved + 2);
+    assert.equal(afterReserve!.sold, beforeSold);
+
+    await applyPaymentStatus(db, status(order));
+    const afterPay = await db.capacityUsage.findUnique({
+      where: { day_dimension_refId: { day, dimension: "SCHEDULE", refId: scheduleId } },
+    });
+    assert.equal(afterPay!.sold, beforeSold + 2);
+
+    // Pembersihan simulasi: kembalikan reserved dan sold untuk capacityDay/capacityDemands order sandbox.
+    const demands = order.capacityDemands as unknown as Array<{ dimension: string; refId: string; quantity: number }>;
+    for (const demand of demands) {
+      await db.capacityUsage.updateMany({
+        where: { day: order.capacityDay!, dimension: demand.dimension as unknown as CapacityDimension, refId: demand.refId, reserved: { gte: demand.quantity } },
+        data: { reserved: { decrement: demand.quantity } },
+      });
+      await db.capacityUsage.updateMany({
+        where: { day: order.capacityDay!, dimension: demand.dimension as unknown as CapacityDimension, refId: demand.refId, sold: { gte: demand.quantity } },
+        data: { sold: { decrement: demand.quantity } },
+      });
+    }
+
+    const afterCleanup = await db.capacityUsage.findUnique({
+      where: { day_dimension_refId: { day, dimension: "SCHEDULE", refId: scheduleId } },
+    });
+    assert.equal(afterCleanup!.reserved, beforeReserved);
+    assert.equal(afterCleanup!.sold, beforeSold);
+  } finally {
+    if (prevSandbox === undefined) delete process.env.TICKETING_SANDBOX_ENABLED;
+    else process.env.TICKETING_SANDBOX_ENABLED = prevSandbox;
+  }
+});
+
+test("regresi: order biasa (non-sandbox) mengurangi dan mengembalikan kuota publik", async () => {
+  const prevSandbox = process.env.TICKETING_SANDBOX_ENABLED;
+  try {
+    delete process.env.TICKETING_SANDBOX_ENABLED;
+    const day = await getScheduleDay(scheduleId);
+    const before = await db.capacityUsage.findUnique({
+      where: { day_dimension_refId: { day, dimension: "SCHEDULE", refId: scheduleId } },
+    });
+    const beforeReserved = before?.reserved ?? 0;
+
+    const order = await reserveOrder(db, input(2));
+    assert.equal(order.isSandbox, false);
+
+    const afterReserve = await db.capacityUsage.findUnique({
+      where: { day_dimension_refId: { day, dimension: "SCHEDULE", refId: scheduleId } },
+    });
+    assert.equal(afterReserve!.reserved, beforeReserved + 2);
+
+    const later = new Date(order.expiresAt.getTime() + 1);
+    await expireOrder(db, order.orderNumber, later);
+
+    const afterExpire = await db.capacityUsage.findUnique({
+      where: { day_dimension_refId: { day, dimension: "SCHEDULE", refId: scheduleId } },
+    });
+    assert.equal(afterExpire!.reserved, beforeReserved);
+  } finally {
+    if (prevSandbox === undefined) delete process.env.TICKETING_SANDBOX_ENABLED;
+    else process.env.TICKETING_SANDBOX_ENABLED = prevSandbox;
   }
 });
 

@@ -56,6 +56,7 @@ const messages: Record<string, string> = {
   INVALID_INPUT: "Periksa kembali data pemesanan yang diisi.",
   LOGIN_FAILED: "Email atau kata sandi tidak sesuai.",
   LOGIN_REQUIRED: "Silakan masuk untuk mengakses akun dan pesanan.",
+  SANDBOX_NOT_ALLOWED: "Email ini tidak termasuk dalam daftar penerima uji coba sandbox.",
   REGISTRATION_UNAVAILABLE: "Email ini tidak dapat didaftarkan. Silakan masuk atau hubungi bantuan.",
   AUTH_INPUT_INVALID: "Periksa data akun. Saat mendaftar, gunakan nama minimal 2 karakter, email dan WhatsApp yang valid, serta kata sandi minimal 12 karakter.",
 };
