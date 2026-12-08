@@ -48,25 +48,37 @@ test("checkout redirects allow only the sandbox hosted payment domain", () => {
   for (const url of ["https://evil.test/snap/test", "https://app.midtrans.com/snap/test", "https://app.sandbox.midtrans.com.evil.test/snap/test", "javascript:alert(1)", "https://user@app.sandbox.midtrans.com/snap/test", "http://app.sandbox.midtrans.com/snap/test"]) assert.equal(validCheckoutUrl(url), false);
 });
 
-test("production keys and missing settings cannot enable sandbox sales", () => {
+test("sandbox hanya nyala dengan kombinasi yang benar, bebas dari TICKETING_SALES_APPROVED, dan menolak kunci produksi", () => {
   const previous = { ...process.env };
   try {
     process.env.TICKETING_SANDBOX_ENABLED = "true";
-    process.env.TICKETING_SALES_APPROVED = "true";
+    process.env.TICKETING_SALES_APPROVED = "false"; // sandbox tidak peduli flag penjualan
     process.env.TICKETING_SECRET = "x".repeat(32);
     process.env.MIDTRANS_SERVER_KEY = "SB-Mid-server-test-key-for-tests";
     process.env.MIDTRANS_IS_PRODUCTION = "false";
     assert.ok(sandboxConfig());
-    process.env.TICKETING_SALES_APPROVED = "false";
-    assert.equal(sandboxConfig(), null);
+
+    // Tidak terpengaruh oleh TICKETING_SALES_APPROVED sama sekali.
     process.env.TICKETING_SALES_APPROVED = "true";
+    assert.ok(sandboxConfig());
+
+    // Kunci produksi (Mid-transisi tanpa prefix SB-) ditolak.
+    process.env.MIDTRANS_SERVER_KEY = "Mid-server-production-key";
+    assert.equal(sandboxConfig(), null);
+
+    // MIDTRANS_IS_PRODUCTION = true mencabut sandbox.
+    process.env.MIDTRANS_SERVER_KEY = "SB-Mid-server-test-key-for-tests";
     process.env.MIDTRANS_IS_PRODUCTION = "true";
     assert.equal(sandboxConfig(), null);
+
+    // Kunci tanpa prefix SB-Mid-server- ditolak (format baru tidak cukup).
     process.env.MIDTRANS_IS_PRODUCTION = "false";
-    // Built from parts so push protection does not mistake this fake for a real key.
     process.env.MIDTRANS_SERVER_KEY = ["Mid", "server", "Ab3dEf6hIj9kLm2nOp5qRs8t"].join("-");
-    assert.ok(sandboxConfig()); // newer sandbox keys carry no SB- prefix
-    process.env.MIDTRANS_SERVER_KEY = "Mid-server-production-key";
+    assert.equal(sandboxConfig(), null);
+
+    // TICKETING_SECRET terlalu pendek menolak sandbox.
+    process.env.MIDTRANS_SERVER_KEY = "SB-Mid-server-test-key-for-tests";
+    process.env.TICKETING_SECRET = "short";
     assert.equal(sandboxConfig(), null);
   } finally { process.env = previous; }
   assert.equal(providerStatusSchema.safeParse({ order_id: "unknown" }).success, false);
