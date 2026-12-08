@@ -40,6 +40,17 @@ export function requireSameOrigin(request: Request) {
   } catch { throw new BookingError("ORIGIN_REJECTED", 403); }
 }
 
+export function parseAllowlist(envValue: string | undefined): string[] {
+  if (!envValue) return [];
+  return envValue.split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
+}
+
+export function isAllowedRecipient(recipient: string, allowlist: string[]): boolean {
+  if (allowlist.length === 0) return false;
+  const lower = recipient.toLowerCase();
+  return allowlist.some((entry) => lower === entry);
+}
+
 export async function boundedJson(request: Request, limit = 16_384): Promise<unknown> {
   if (!(request.headers.get("content-type") || "").toLowerCase().startsWith("application/json")) throw new BookingError("JSON_REQUIRED", 415);
   if (Number(request.headers.get("content-length")) > limit) throw new BookingError("BODY_TOO_LARGE", 413);
