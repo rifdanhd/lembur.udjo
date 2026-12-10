@@ -32,7 +32,7 @@ if(!publicUrl){
 }
 if(!publicUrl?.startsWith('https://')) { if(tunnelProcess?.pid)try{process.kill(-tunnelProcess.pid,'SIGTERM');}catch{} throw Error('HTTPS tunnel unavailable; see private tunnel.log'); }
 const callback=publicUrl+route;
-const env={...process.env,NODE_ENV:'development',DATABASE_URL:database,POSTGRES_URL:database,DATABASE_URL_UNPOOLED:database,LUP_TEST_DIST_DIR:'.next-booking-tests',BOOKING_PUBLIC_URL:base,TICKETING_SALES_APPROVED:'true',TICKETING_SANDBOX_ENABLED:'true',TICKETING_SECRET:randomBytes(32).toString('hex'),TICKETING_TRUST_PROXY:'false',MIDTRANS_IS_PRODUCTION:'false',TICKETING_ISOLATED_SANDBOX_TEST:'true',TICKETING_SANDBOX_NOTIFICATION_URL:callback,GOOGLE_CLIENT_ID:'',GOOGLE_CLIENT_SECRET:'',RESEND_API_KEY:'',EMAIL_FROM:'',NEXT_PUBLIC_SHOW_COMING_SOON:'false'};
+const env={...process.env,NODE_ENV:'development',DATABASE_URL:database,POSTGRES_URL:database,DATABASE_URL_UNPOOLED:database,LUP_TEST_DIST_DIR:'.next-booking-tests',BOOKING_PUBLIC_URL:base,TICKETING_SALES_APPROVED:'true',TICKETING_SANDBOX_ENABLED:'true',TICKETING_SANDBOX_GATE_TEST_ENABLED:'true',TICKETING_SECRET:randomBytes(32).toString('hex'),TICKETING_TRUST_PROXY:'false',MIDTRANS_IS_PRODUCTION:'false',TICKETING_ISOLATED_SANDBOX_TEST:'true',TICKETING_SANDBOX_NOTIFICATION_URL:callback,GOOGLE_CLIENT_ID:'',GOOGLE_CLIENT_SECRET:'',RESEND_API_KEY:'',EMAIL_FROM:'',NEXT_PUBLIC_SHOW_COMING_SOON:'false'};
 let started=false,server,db,browser,relay,activePage;
 const results=[],callbacks=[]; let paidBody,forceFailure=true,replayPhase=false;
 const record=(id,actual)=>{results.push({id,status:'PASS',actual});console.log(`PASS ${id}: ${actual}`);};

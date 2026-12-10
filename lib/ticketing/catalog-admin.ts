@@ -20,7 +20,13 @@ export async function adminCatalog(db: PrismaClient) {
     db.schedule.findMany({ orderBy: [{ date: "desc" }, { session: "asc" }], take: 500 }),
     db.bookingCategory.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], take: 200 }),
   ]);
-  return { products, categories, schedules: schedules.map(item => ({ ...item, date: item.date.toISOString().slice(0, 10) })) };
+  const usage = await db.capacityUsage.findMany({ where: { dimension: "SCHEDULE", refId: { in: schedules.map(item => item.id) } }, select: { day: true, refId: true, reserved: true, sold: true } });
+  const bySchedule = new Map(usage.map(item => [`${item.refId}@${item.day}`, item]));
+  return { products, categories, schedules: schedules.map(item => {
+    const day = item.date.toISOString().slice(0, 10);
+    const allocation = bySchedule.get(`${item.id}@${day}`);
+    return { ...item, date: day, reserved: allocation?.reserved || 0, sold: allocation?.sold || 0 };
+  }) };
 }
 export async function saveCatalog(db: PrismaClient, input: z.infer<typeof catalogActionSchema>) {
   return db.$transaction(async tx => {
@@ -43,8 +49,15 @@ export async function saveCatalog(db: PrismaClient, input: z.infer<typeof catalo
       if (id) {
         await tx.$queryRaw`SELECT id FROM "ticketing"."Schedule" WHERE id = ${id} FOR UPDATE`;
         const existing = await tx.schedule.findUnique({ where: { id } });
-        if (!existing || data.capacity < existing.reserved + existing.sold) throw new BookingError("QUOTA_INCONSISTENT", 409);
-        if ((existing.reserved || existing.sold) && (date !== existing.date.toISOString().slice(0, 10) || rest.session !== existing.session)) throw new BookingError("SCHEDULE_IN_USE", 409);
+        if (!existing) throw new BookingError("SCHEDULE_UNAVAILABLE", 404);
+        const day = existing.date.toISOString().slice(0, 10);
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`SCHEDULE:${id}@${day}`}, 0))`;
+        const usage = await tx.capacityUsage.findUnique({ where: { day_dimension_refId: { day, dimension: "SCHEDULE", refId: id } }, select: { reserved: true, sold: true } });
+        if (data.capacity < (usage?.reserved || 0) + (usage?.sold || 0)) throw new BookingError("QUOTA_INCONSISTENT", 409);
+        if (date !== day || rest.session !== existing.session) {
+          const allocated = await tx.orderItem.count({ where: { scheduleId: id, order: { status: { in: ["PENDING", "PAID", "PAYMENT_REVIEW"] } } } });
+          if (allocated || (usage?.reserved || 0) + (usage?.sold || 0) > 0) throw new BookingError("SCHEDULE_IN_USE", 409);
+        }
       }
       const schedule = id ? await tx.schedule.update({ where: { id }, data }) : await tx.schedule.create({ data });
       entityId = schedule.id;

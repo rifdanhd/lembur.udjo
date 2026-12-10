@@ -4,6 +4,7 @@ import { z } from "zod";
 import { BookingError, digest } from "./security";
 import { jakartaDate } from "./availability";
 import { checkInWithin } from "./tickets";
+import { isolatedSandboxTestEnabled } from "./sandbox-test-access";
 
 const tokenPattern = /^[a-f0-9]{64}$/;
 const devicePattern = /^[A-Za-z0-9_-]{8,64}$/;
@@ -90,8 +91,9 @@ const summary = (assignment: { id: string; label: string; date: Date; session: s
 
 export async function offlineManifest(db: PrismaClient, actor: Actor, token: string, deviceId: string) {
   const assignment = await scopedAssignment(db, actor, token, deviceId);
+  const sandboxGateTest = isolatedSandboxTestEnabled("TICKETING_SANDBOX_GATE_TEST_ENABLED");
   const tickets = await db.ticket.findMany({
-    where: { orderItem: { scheduleId: assignment.scheduleId }, order: { status: "PAID" } },
+    where: { orderItem: { scheduleId: assignment.scheduleId }, order: { status: "PAID", ...(!sandboxGateTest ? { isSandbox: false, payments: { none: { provider: "midtrans-sandbox" } } } : {}) }, ...(!sandboxGateTest ? { isSandbox: false } : {}) },
     select: { code: true, qrToken: true, status: true, orderItem: { select: { productName: true } }, order: { select: { orderNumber: true } } },
     orderBy: { code: "asc" },
     take: 2000,

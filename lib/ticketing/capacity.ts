@@ -153,7 +153,13 @@ export async function applyCapacityTx(tx: Prisma.TransactionClient, prepared: Pr
   if (previous) await releaseCapacityTx(tx, previous);
   for (const demand of prepared.demands) {
     let limit = await limitFor(tx, demand, prepared.day);
-    if (limit === null && demand.dimension === "SCHEDULE") limit = prepared.scheduleCapacity;
+    if (demand.dimension === "SCHEDULE") {
+      // Read the current schedule after the shared advisory lock. A cart may
+      // have prepared its request before an admin changed the capacity.
+      const schedule = await tx.schedule.findUnique({ where: { id: demand.refId }, select: { date: true, capacity: true, active: true } });
+      if (!schedule?.active || schedule.date.toISOString().slice(0, 10) !== prepared.day) throw new BookingError("SCHEDULE_UNAVAILABLE", 409);
+      limit = Math.min(limit ?? schedule.capacity, schedule.capacity);
+    }
     const usage = await tx.capacityUsage.findUnique({ where: { day_dimension_refId: { day: prepared.day, dimension: demand.dimension, refId: demand.refId } }, select: { reserved: true, sold: true } });
     const used = (usage?.reserved || 0) + (usage?.sold || 0);
     if (limit !== null && used + demand.quantity > limit) throw new BookingError("QUOTA_FULL", 409);

@@ -26,6 +26,7 @@ const messages: Record<string, string> = {
   TICKET_INVALID: "Kode tiket tidak valid atau tidak ditemukan.",
   TICKET_USED: "Tiket ini sudah digunakan. Check-in kedua ditolak.",
   TICKET_INACTIVE: "Tiket belum dibayar, dibatalkan, atau tidak berlaku.",
+  TEST_TICKET: "Tiket uji coba tidak berlaku untuk masuk kawasan.",
   TICKET_DATE: "Tanggal kunjungan tiket berbeda dengan hari ini (WIB).",
   WRISTBAND_INVALID: "Kode gelang tidak valid atau tidak terdaftar.",
   WRISTBAND_DUPLICATE: "Gelang ini sudah tertaut ke tiket lain. Gunakan gelang baru.",

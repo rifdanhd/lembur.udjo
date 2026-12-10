@@ -28,7 +28,7 @@ async function releaseScheduleMirror(tx: Tx, items: FullOrder["items"]) {
   for (const item of items) quantities.set(item.scheduleId, (quantities.get(item.scheduleId) || 0) + item.quantity);
   for (const [id, quantity] of [...quantities].sort()) {
     const changed = await tx.schedule.updateMany({ where: { id, reserved: { gte: quantity } }, data: { reserved: { decrement: quantity } } });
-    if (changed.count !== 1) throw new BookingError("QUOTA_INCONSISTENT", 503);
+    if (changed.count !== 1) await tx.auditLog.create({ data: { action: "SCHEDULE_MIRROR_DRIFT", entityType: "Schedule", entityId: id, metadata: { operation: "release", quantity } } });
   }
 }
 async function commitScheduleMirror(tx: Tx, items: FullOrder["items"]) {
@@ -36,7 +36,7 @@ async function commitScheduleMirror(tx: Tx, items: FullOrder["items"]) {
   for (const item of items) quantities.set(item.scheduleId, (quantities.get(item.scheduleId) || 0) + item.quantity);
   for (const [id, quantity] of [...quantities].sort()) {
     const changed = await tx.schedule.updateMany({ where: { id, reserved: { gte: quantity } }, data: { reserved: { decrement: quantity }, sold: { increment: quantity } } });
-    if (changed.count !== 1) throw new BookingError("QUOTA_INCONSISTENT", 503);
+    if (changed.count !== 1) await tx.auditLog.create({ data: { action: "SCHEDULE_MIRROR_DRIFT", entityType: "Schedule", entityId: id, metadata: { operation: "commit", quantity } } });
   }
 }
 function heldCapacity(order: { capacityDay: string | null; capacityDemands: Prisma.JsonValue | null }): PreviousReservation | null {
@@ -155,7 +155,9 @@ export async function reserveOrder(db: PrismaClient, input: CheckoutInput, now =
         items: { create: items }, payments: { create: { provider: "midtrans-sandbox", amount: totalAmount } } }, include: includeOrder,
     });
     await queueBookingEmail(tx, order.id, input.customer.email, "RESERVATION");
-    await tx.schedule.update({ where: { id: schedule.id }, data: { reserved: { increment: input.items.reduce((sum, item) => sum + item.quantity, 0) } } });
+    const mirrorQuantity = input.items.reduce((sum, item) => sum + item.quantity, 0);
+    const mirrored = await tx.$executeRaw`UPDATE "ticketing"."Schedule" SET reserved = reserved + ${mirrorQuantity} WHERE id = ${schedule.id} AND reserved + sold + ${mirrorQuantity} <= capacity`;
+    if (mirrored !== 1) await tx.auditLog.create({ data: { action: "SCHEDULE_MIRROR_DRIFT", entityType: "Schedule", entityId: schedule.id, metadata: { operation: "reserve", quantity: mirrorQuantity } } });
     await tx.auditLog.create({ data: { action: "ORDER_RESERVED", entityType: "Order", entityId: order.id } });
     return order;
   }, transactionOptions);

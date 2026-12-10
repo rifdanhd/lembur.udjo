@@ -2,9 +2,9 @@ import { NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { verifySessionToken } from "@/lib/crm/auth";
 import { ticketingDb } from "@/lib/ticketing/db";
-import { sandboxConfig } from "@/lib/ticketing/config";
+import { STAFF_COOKIE } from "@/lib/ticketing/staff-auth";
+import { requireSandboxSimulationOperator } from "@/lib/ticketing/sandbox-test-access";
 import { applyPaymentStatus, rateLimit } from "@/lib/ticketing/orders";
 import { BookingError, boundedJson, requireSameOrigin } from "@/lib/ticketing/security";
 import { failure, json } from "@/lib/ticketing/http";
@@ -19,17 +19,11 @@ export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
   try {
-    // Hanya aktif saat sandbox aktif.
-    if (!sandboxConfig()) throw new BookingError("NOT_FOUND", 404);
-
-    // Same-origin dan pembatasan laju (konsisten dengan endpoint admin lain).
+    // This operation is limited to an explicitly enabled, disposable local database.
     requireSameOrigin(request);
     const db = ticketingDb();
-    await rateLimit(db, "simulasi-pembayaran", "shared", 10);
-
-    // Hanya staf yang login CRM.
-    const token = (await cookies()).get("crm_session")?.value || "";
-    if (!verifySessionToken(token)) throw new BookingError("NOT_FOUND", 404);
+    const admin = await requireSandboxSimulationOperator(db, (await cookies()).get(STAFF_COOKIE)?.value);
+    await rateLimit(db, "simulasi-pembayaran", admin.id, 10);
 
     const parsed = schema.safeParse(await boundedJson(request));
     if (!parsed.success) throw new BookingError("INVALID_INPUT");
@@ -60,6 +54,7 @@ export async function POST(request: NextRequest) {
         action: "SANDBOX_PAYMENT_SIMULATED",
         entityType: "Order",
         entityId: order.id,
+        actorId: admin.id,
         metadata: { orderNumber: order.orderNumber, transaction_status: parsed.data.transaction_status },
       },
     });

@@ -9,6 +9,9 @@ import { checkInTicket, wristbandLookup } from "../lib/ticketing/tickets";
 import { createOfflineAssignment, offlineManifest, revokeOfflineAssignment, syncOfflineCheckIns } from "../lib/ticketing/offline-checkin";
 import { checkInHistory } from "../lib/ticketing/check-in-history";
 import { jakartaDate } from "../lib/ticketing/availability";
+import { requireSandboxSimulationOperator } from "../lib/ticketing/sandbox-test-access";
+import { digest } from "../lib/ticketing/security";
+import { createSessionToken } from "../lib/crm/auth";
 
 const url = process.env.TICKETING_TEST_DATABASE_URL;
 if (!url || new URL(url).hostname !== "127.0.0.1" || new URL(url).pathname !== "/ticketing_phase2_test") throw new Error("Run node scripts/test-ticketing.mjs. Tests may only use the disposable local database.");
@@ -61,6 +64,50 @@ async function paidTickets(quantity = 1, schedule = scheduleId) {
 const isError = (code: string) => (error: unknown) => error instanceof BookingError && error.code === code;
 const actor = () => ({ id: staffId, role: "STAFF" });
 const wristband = (hex: string) => `LUB-${hex.padEnd(16, "0").slice(0, 16)}`;
+
+test("sandbox ticket cannot be admitted by an ordinary gate, even when paid", async () => {
+  const { order, tickets } = await paidTickets(1);
+  const gateFlag = process.env.TICKETING_SANDBOX_GATE_TEST_ENABLED;
+  delete process.env.TICKETING_SANDBOX_GATE_TEST_ENABLED;
+  try {
+    await assert.rejects(checkInTicket(db, staffId, tickets[0].code), isError("TEST_TICKET"));
+  } finally {
+    if (gateFlag === undefined) delete process.env.TICKETING_SANDBOX_GATE_TEST_ENABLED;
+    else process.env.TICKETING_SANDBOX_GATE_TEST_ENABLED = gateFlag;
+  }
+  await db.order.update({ where: { id: order.id }, data: { isSandbox: true } });
+  await db.ticket.update({ where: { id: tickets[0].id }, data: { isSandbox: true } });
+  assert.equal(await db.checkIn.count(), 0);
+  assert.equal((await db.ticket.findUniqueOrThrow({ where: { id: tickets[0].id } })).status, "ISSUED");
+  const previous = { ...process.env };
+  try {
+    Object.assign(process.env, {
+      TICKETING_SANDBOX_GATE_TEST_ENABLED: "true", TICKETING_SANDBOX_ENABLED: "true",
+      MIDTRANS_IS_PRODUCTION: "false", MIDTRANS_SERVER_KEY: "SB-Mid-server-unit-test-key-123456789",
+      TICKETING_SECRET: "unit-test-secret-12345678901234567890",
+    });
+    assert.equal((await checkInTicket(db, staffId, tickets[0].code)).sandbox, true);
+  } finally { process.env = previous; }
+});
+
+test("simulation requires isolated local environment and ticket ADMIN session", async () => {
+  const previous = { ...process.env };
+  try {
+    Object.assign(process.env, {
+      TICKETING_SIMULATION_ENABLED: "true", TICKETING_SANDBOX_ENABLED: "true",
+      MIDTRANS_IS_PRODUCTION: "false", MIDTRANS_SERVER_KEY: "SB-Mid-server-unit-test-key-123456789",
+      TICKETING_SECRET: "unit-test-secret-12345678901234567890", CRM_SECRET: "crm-test-secret",
+    });
+    await assert.rejects(requireSandboxSimulationOperator(db, createSessionToken()), isError("STAFF_REQUIRED"));
+    const token = "a".repeat(64);
+    await db.staffSession.create({ data: { tokenHash: digest(token), userId: staffId, expiresAt: new Date(Date.now() + 3600000) } });
+    await assert.rejects(requireSandboxSimulationOperator(db, token), isError("STAFF_REQUIRED"));
+    await db.staffSession.update({ where: { tokenHash: digest(token) }, data: { userId: adminId } });
+    assert.equal((await requireSandboxSimulationOperator(db, token)).id, adminId);
+    Object.assign(process.env, { NODE_ENV: "production" });
+    await assert.rejects(requireSandboxSimulationOperator(db, token), isError("NOT_FOUND"));
+  } finally { process.env = previous; }
+});
 
 test("check-in issues exactly one unique wristband; a second scan is rejected", async () => {
   const { tickets } = await paidTickets(1);
