@@ -81,6 +81,7 @@ Simulasi tidak tersedia saat `NODE_ENV=production`, meski Sandbox aktif. CRM tid
 
 - `npm run test:ticketing`: **83/83 PASS** pada PostgreSQL disposable, termasuk 10 pembeli berebut 5 kursi, replay webhook, late settlement, PDF, gate, RBAC, dan migrasi.
 - `npx tsc --noEmit`: **PASS**. ESLint file tersentuh: **PASS**. Build produksi lokal Next.js 16.4.6: **PASS**, dengan warning `themeColor` lama di luar cakupan tiket. Build pertama di sandbox tertahan DNS Google Fonts; pengulangan berjaringan berhasil.
+- `npm run test:booking-browser`: **FAIL** pada pemeriksaan UI pertama (`page.waitForFunction`, timeout 60 detik). Fixture skrip mengisi `Schedule.sold=1` untuk membuat sesi sold-out, sedangkan kuota aplikasi bersumber dari `CapacityUsage`. Harness browser perlu diperbarui dan dijalankan ulang sebelum gerbang E2E dianggap lulus.
 - Transaksi Midtrans nyata pada branch ini, webhook HTTPS target, inbox email, kamera fisik, host publik, dan data produksi: **BLOCKED / belum diverifikasi**. Bukti tes lama tidak dianggap run baru.
 
 ## Gerbang rilis dan runbook
