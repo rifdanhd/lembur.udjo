@@ -304,6 +304,32 @@ test("admin cannot shrink held quota or move a reserved session; price constrain
   assert.equal(await db.auditLog.count({ where: { action: "CATALOG_OFFER_SAVED" } }), 1);
 });
 
+test("legacy schedule mirror drift cannot roll back verified payment or ticket issuance", async () => {
+  const order = await reserveOrder(db, input(1));
+  await db.schedule.update({ where: { id: scheduleId }, data: { reserved: 0, sold: 0 } });
+  await applyPaymentStatus(db, status(order));
+  assert.equal((await db.order.findUniqueOrThrow({ where: { id: order.id } })).status, "PAID");
+  assert.equal(await db.ticket.count({ where: { orderId: order.id } }), 1);
+  const day = (await db.schedule.findUniqueOrThrow({ where: { id: scheduleId } })).date.toISOString().slice(0, 10);
+  const usage = await db.capacityUsage.findUniqueOrThrow({ where: { day_dimension_refId: { day, dimension: "SCHEDULE", refId: scheduleId } } });
+  assert.equal(usage.reserved, 0);
+  assert.equal(usage.sold, 1);
+  assert.equal(await db.auditLog.count({ where: { action: "SCHEDULE_MIRROR_DRIFT", entityId: scheduleId } }), 1);
+});
+
+test("stale legacy mirror cannot consume capacity or block a ledger-safe admin capacity update", async () => {
+  await db.schedule.update({ where: { id: scheduleId }, data: { reserved: 5 } });
+  const order = await reserveOrder(db, input(1));
+  assert.equal(order.status, "PENDING");
+  assert.equal(await db.auditLog.count({ where: { action: "SCHEDULE_MIRROR_DRIFT", entityId: scheduleId } }), 1);
+  const schedule = await db.schedule.findUniqueOrThrow({ where: { id: scheduleId } });
+  await saveCatalog(db, { action: "schedule", id: scheduleId, date: schedule.date.toISOString().slice(0, 10), session: schedule.session, capacity: 1, active: true });
+  const updated = await db.schedule.findUniqueOrThrow({ where: { id: scheduleId } });
+  assert.equal(updated.capacity, 1);
+  assert.equal(updated.reserved, 5);
+  await assert.rejects(reserveOrder(db, input(1)), isError("QUOTA_FULL"));
+});
+
 test("paid tickets are item-bound, downloadable PDFs contain QR; unpaid orders cannot download", async () => {
   const order = await reserveOrder(db, input(2));
   await assert.rejects(ticketDownloadData(db, order.orderNumber), isError("TICKET_INACTIVE"));

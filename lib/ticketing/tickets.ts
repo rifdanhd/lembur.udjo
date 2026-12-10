@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { randomBytes } from "node:crypto";
 import { BookingError } from "./security";
 import { jakartaDate } from "./availability";
+import { isolatedSandboxTestEnabled } from "./sandbox-test-access";
 
 const qrPattern = /^LUP1:(LUT-[a-f0-9]{24}):([a-f0-9]{64})$/;
 const wristbandPattern = /^LUB-[a-fA-F0-9]{16}$/i;
@@ -35,7 +36,7 @@ function newWristbandCode() {
 }
 
 type CheckInOptions = { wristband?: string | null; source?: string; assignmentId?: string; scheduleId?: string };
-type CheckInResult = { code: string; status: "USED"; sandbox: true; program: string; session: string; date: string; wristband: string };
+type CheckInResult = { code: string; status: "USED"; sandbox: boolean; program: string; session: string; date: string; wristband: string };
 
 // Runs inside the caller's transaction so a payment revocation and a check-in
 // serialize on the same order lock.
@@ -48,6 +49,7 @@ export async function checkInWithin(tx: Prisma.TransactionClient, userId: string
   await tx.$queryRaw`SELECT id FROM "ticketing"."Order" WHERE id = ${initial.orderId} FOR UPDATE`;
   const ticket = await tx.ticket.findUnique({ where: { code: identity.code }, include: { orderItem: { include: { schedule: true } }, order: { include: { items: { include: { schedule: true } } } } } });
   if (!ticket || (identity.qrToken && ticket.qrToken !== identity.qrToken)) throw new BookingError("TICKET_INVALID", 404);
+  if ((ticket.isSandbox || ticket.order.isSandbox) && !isolatedSandboxTestEnabled("TICKETING_SANDBOX_GATE_TEST_ENABLED")) throw new BookingError("TEST_TICKET", 409);
   if (ticket.status === "USED") throw new BookingError("TICKET_USED", 409);
   if (ticket.status !== "ISSUED" || ticket.order.status !== "PAID") throw new BookingError("TICKET_INACTIVE", 409);
   const items = ticket.orderItem ? [ticket.orderItem] : ticket.order.items;
@@ -77,7 +79,7 @@ export async function checkInWithin(tx: Prisma.TransactionClient, userId: string
   return {
     code: ticket.code,
     status: "USED",
-    sandbox: true,
+    sandbox: ticket.isSandbox || ticket.order.isSandbox,
     program: items.map(item => item.productName).join(", "),
     session: items.map(item => item.schedule.session).join(", "),
     date: today,
