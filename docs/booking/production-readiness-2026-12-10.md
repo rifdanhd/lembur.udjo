@@ -12,7 +12,7 @@ Versi terpasang: Next.js 16.4.6, React 19.2.8, Prisma 6.19.0, Payload CMS 3.90.2
 | Kuota | `CapacityUsage` adalah ledger otoritatif. Cart/order hold 15 menit, transfer cart ke order atomik; harga server-side. | P0 | VERIFIED pada PostgreSQL disposable |
 | Counter lama | Drift `Schedule.reserved/sold` dapat menggagalkan settlement atau menghalangi kapasitas yang sah. | P0 | FIXED di branch; data aktual BLOCKED |
 | Simulasi pembayaran | Sebelumnya menerima sesi CRM tanpa role ticket admin. | P0 | FIXED: sesi admin tiket, flag eksplisit, database uji lokal |
-| Tiket Sandbox di gate | Sebelumnya tiket Sandbox PAID dapat di-check-in dan mendapat gelang. | P0 | FIXED untuk penanda `isSandbox`; audit data historis BLOCKED |
+| Tiket Sandbox di gate | Sebelumnya tiket Sandbox PAID dapat di-check-in dan mendapat gelang. Penanda historis dapat kosong. | P0 | FIXED dengan penanda order/tiket dan provider pembayaran; audit data historis BLOCKED |
 | Webhook | Signature SHA-512, GET Status provider, nominal, idempotensi, dan late `PAYMENT_REVIEW` ada. Redirect browser bukan sumber kebenaran. | P0 | VERIFIED via stub; delivery HTTPS baru BLOCKED |
 | Produksi pembayaran | Endpoint order/webhook masih memanggil `requireSandbox`; `productionConfig` belum menjadi adapter aktif. | P0 | VERIFIED; penjualan nyata tetap tertutup |
 | Refund dan recovery | Pembatalan mandiri mencabut tiket tanpa refund otomatis. Workflow paid-late, partial refund, settlement mismatch belum selesai. | P0 sebelum rilis | BLOCKED kebijakan dan implementasi |

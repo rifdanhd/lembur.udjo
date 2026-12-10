@@ -93,7 +93,7 @@ export async function offlineManifest(db: PrismaClient, actor: Actor, token: str
   const assignment = await scopedAssignment(db, actor, token, deviceId);
   const sandboxGateTest = isolatedSandboxTestEnabled("TICKETING_SANDBOX_GATE_TEST_ENABLED");
   const tickets = await db.ticket.findMany({
-    where: { orderItem: { scheduleId: assignment.scheduleId }, order: { status: "PAID", ...(!sandboxGateTest ? { isSandbox: false } : {}) }, ...(!sandboxGateTest ? { isSandbox: false } : {}) },
+    where: { orderItem: { scheduleId: assignment.scheduleId }, order: { status: "PAID", ...(!sandboxGateTest ? { isSandbox: false, payments: { none: { provider: "midtrans-sandbox" } } } : {}) }, ...(!sandboxGateTest ? { isSandbox: false } : {}) },
     select: { code: true, qrToken: true, status: true, orderItem: { select: { productName: true } }, order: { select: { orderNumber: true } } },
     orderBy: { code: "asc" },
     take: 2000,

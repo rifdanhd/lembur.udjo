@@ -67,9 +67,16 @@ const wristband = (hex: string) => `LUB-${hex.padEnd(16, "0").slice(0, 16)}`;
 
 test("sandbox ticket cannot be admitted by an ordinary gate, even when paid", async () => {
   const { order, tickets } = await paidTickets(1);
+  const gateFlag = process.env.TICKETING_SANDBOX_GATE_TEST_ENABLED;
+  delete process.env.TICKETING_SANDBOX_GATE_TEST_ENABLED;
+  try {
+    await assert.rejects(checkInTicket(db, staffId, tickets[0].code), isError("TEST_TICKET"));
+  } finally {
+    if (gateFlag === undefined) delete process.env.TICKETING_SANDBOX_GATE_TEST_ENABLED;
+    else process.env.TICKETING_SANDBOX_GATE_TEST_ENABLED = gateFlag;
+  }
   await db.order.update({ where: { id: order.id }, data: { isSandbox: true } });
   await db.ticket.update({ where: { id: tickets[0].id }, data: { isSandbox: true } });
-  await assert.rejects(checkInTicket(db, staffId, tickets[0].code), isError("TEST_TICKET"));
   assert.equal(await db.checkIn.count(), 0);
   assert.equal((await db.ticket.findUniqueOrThrow({ where: { id: tickets[0].id } })).status, "ISSUED");
   const previous = { ...process.env };

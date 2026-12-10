@@ -47,9 +47,10 @@ export async function checkInWithin(tx: Prisma.TransactionClient, userId: string
   const initial = await tx.ticket.findUnique({ where: { code: identity.code }, select: { orderId: true } });
   if (!initial) throw new BookingError("TICKET_INVALID", 404);
   await tx.$queryRaw`SELECT id FROM "ticketing"."Order" WHERE id = ${initial.orderId} FOR UPDATE`;
-  const ticket = await tx.ticket.findUnique({ where: { code: identity.code }, include: { orderItem: { include: { schedule: true } }, order: { include: { items: { include: { schedule: true } } } } } });
+  const ticket = await tx.ticket.findUnique({ where: { code: identity.code }, include: { orderItem: { include: { schedule: true } }, order: { include: { items: { include: { schedule: true } }, payments: { select: { provider: true } } } } } });
   if (!ticket || (identity.qrToken && ticket.qrToken !== identity.qrToken)) throw new BookingError("TICKET_INVALID", 404);
-  if ((ticket.isSandbox || ticket.order.isSandbox) && !isolatedSandboxTestEnabled("TICKETING_SANDBOX_GATE_TEST_ENABLED")) throw new BookingError("TEST_TICKET", 409);
+  const sandboxTicket = ticket.isSandbox || ticket.order.isSandbox || ticket.order.payments.some(payment => payment.provider === "midtrans-sandbox");
+  if (sandboxTicket && !isolatedSandboxTestEnabled("TICKETING_SANDBOX_GATE_TEST_ENABLED")) throw new BookingError("TEST_TICKET", 409);
   if (ticket.status === "USED") throw new BookingError("TICKET_USED", 409);
   if (ticket.status !== "ISSUED" || ticket.order.status !== "PAID") throw new BookingError("TICKET_INACTIVE", 409);
   const items = ticket.orderItem ? [ticket.orderItem] : ticket.order.items;
@@ -79,7 +80,7 @@ export async function checkInWithin(tx: Prisma.TransactionClient, userId: string
   return {
     code: ticket.code,
     status: "USED",
-    sandbox: ticket.isSandbox || ticket.order.isSandbox,
+    sandbox: sandboxTicket,
     program: items.map(item => item.productName).join(", "),
     session: items.map(item => item.schedule.session).join(", "),
     date: today,
