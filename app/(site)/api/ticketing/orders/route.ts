@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { ticketingDb } from "@/lib/ticketing/db";
-import { requireSandbox } from "@/lib/ticketing/config";
+import { localDemoPaymentEnabled, requireSandbox } from "@/lib/ticketing/config";
 import { checkoutSchema } from "@/lib/ticketing/validation";
 import { BookingError, boundedJson, requireSameOrigin } from "@/lib/ticketing/security";
 import { reserveOrder, startCheckout, receipt, rateLimit } from "@/lib/ticketing/orders";
@@ -22,7 +22,9 @@ export async function POST(request: NextRequest) {
     if (parsed.data.customer.email !== session.visitor.email) throw new BookingError("INVALID_INPUT");
     await rateLimit(db, "email", parsed.data.customer.email, 5, 15 * 60_000);
     const order = await reserveOrder(db, parsed.data, new Date(), session.visitor.id);
-    await startCheckout(db, order, parsed.data.customer, midtransProvider());
+    // Local demo never contacts Midtrans; demo-pay.mjs supplies the simulated QR
+    // and settlement against the same isolated database.
+    if (!localDemoPaymentEnabled()) await startCheckout(db, order, parsed.data.customer, midtransProvider());
     return grantOrder(json(await receipt(db, order.orderNumber), 201), request, order.orderNumber);
   } catch (error) { return failure(error); }
 }

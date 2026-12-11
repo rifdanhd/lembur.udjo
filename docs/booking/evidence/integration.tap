@@ -2,127 +2,127 @@ TAP version 13
 # Subtest: website and local previews keep existing public routes
 ok 1 - website and local previews keep existing public routes
   ---
-  duration_ms: 60.469624
+  duration_ms: 69.806162
   type: 'test'
   ...
 # Subtest: staff URLs reach the existing protected CRM and preserve queries
 ok 2 - staff URLs reach the existing protected CRM and preserve queries
   ---
-  duration_ms: 5.37856
+  duration_ms: 6.338015
   type: 'test'
   ...
 # Subtest: ticket hostname cannot reach staff pages or APIs
 ok 3 - ticket hostname cannot reach staff pages or APIs
   ---
-  duration_ms: 20.071301
+  duration_ms: 11.256514
   type: 'test'
   ...
 # Subtest: karier subdomain serves the careers page and isolates staff, ticket, and API routes
 ok 4 - karier subdomain serves the careers page and isolates staff, ticket, and API routes
   ---
-  duration_ms: 51.346927
+  duration_ms: 16.587888
   type: 'test'
   ...
 # Subtest: static assets remain accessible, private pages are not cached or indexed
 ok 5 - static assets remain accessible, private pages are not cached or indexed
   ---
-  duration_ms: 28.265117
+  duration_ms: 5.201034
   type: 'test'
   ...
 # Subtest: staff API retains session handlers and rejects cross-origin writes
 ok 6 - staff API retains session handlers and rejects cross-origin writes
   ---
-  duration_ms: 6.400695
+  duration_ms: 3.542085
   type: 'test'
   ...
 # Subtest: local subdomains use the same mappings without production redirects
 ok 7 - local subdomains use the same mappings without production redirects
   ---
-  duration_ms: 1.755902
+  duration_ms: 6.074839
   type: 'test'
   ...
 # Subtest: complete ticket portal routes are isolated and the original reservation remains reachable
 ok 8 - complete ticket portal routes are isolated and the original reservation remains reachable
   ---
-  duration_ms: 15.745431
+  duration_ms: 18.401654
   type: 'test'
   ...
 # Subtest: ticket API allowlist keeps visitor checkout separate from staff and website
 ok 9 - ticket API allowlist keeps visitor checkout separate from staff and website
   ---
-  duration_ms: 25.875256
+  duration_ms: 6.331863
   type: 'test'
   ...
 # Subtest: retired logo is unavailable on ticket host while website assets remain unchanged
 ok 10 - retired logo is unavailable on ticket host while website assets remain unchanged
   ---
-  duration_ms: 27.696868
+  duration_ms: 4.020436
   type: 'test'
   ...
 # Subtest: booking alias has the same visitor isolation and serves webhook POST directly
 ok 11 - booking alias has the same visitor isolation and serves webhook POST directly
   ---
-  duration_ms: 10.807472
+  duration_ms: 2.18387
   type: 'test'
   ...
 # Subtest: verified cutover redirects customer GET only and leaves old webhook POST and API intact
 ok 12 - verified cutover redirects customer GET only and leaves old webhook POST and API intact
   ---
-  duration_ms: 1.466058
+  duration_ms: 5.018138
   type: 'test'
   ...
 # Subtest: 10 simultaneous buyers cannot oversell 5 seats; totals and 15-minute hold come from server
 ok 13 - 10 simultaneous buyers cannot oversell 5 seats; totals and 15-minute hold come from server
   ---
-  duration_ms: 1693.576187
+  duration_ms: 1090.007539
   type: 'test'
   ...
 # Subtest: concurrent retries create exactly one order; changed payload cannot reuse its key
 ok 14 - concurrent retries create exactly one order; changed payload cannot reuse its key
   ---
-  duration_ms: 255.784819
+  duration_ms: 287.265326
   type: 'test'
   ...
 # Subtest: inactive and past sessions cannot be booked, and inactive examples remain hidden
 ok 15 - inactive and past sessions cannot be booked, and inactive examples remain hidden
   ---
-  duration_ms: 81.315279
+  duration_ms: 87.316414
   type: 'test'
   ...
 # Subtest: expired reservation releases quota exactly once under concurrent expiry
 ok 16 - expired reservation releases quota exactly once under concurrent expiry
   ---
-  duration_ms: 225.238951
+  duration_ms: 171.912983
   type: 'test'
   ...
 # Subtest: concurrent signed webhook replay issues tickets and converts reserved quota only once
 ok 17 - concurrent signed webhook replay issues tickets and converts reserved quota only once
   ---
-  duration_ms: 295.039965
+  duration_ms: 242.502503
   type: 'test'
   ...
 # Subtest: valid signature with forged success cannot override provider pending; bad signature never calls provider
 ok 18 - valid signature with forged success cannot override provider pending; bad signature never calls provider
   ---
-  duration_ms: 156.759771
+  duration_ms: 146.63401
   type: 'test'
   ...
 # Subtest: wrong amount and challenged capture cannot issue tickets
 ok 19 - wrong amount and challenged capture cannot issue tickets
   ---
-  duration_ms: 184.781047
+  duration_ms: 193.24361
   type: 'test'
   ...
 # Subtest: late settlement goes to manual review without overselling or issuing tickets
 ok 20 - late settlement goes to manual review without overselling or issuing tickets
   ---
-  duration_ms: 317.760542
+  duration_ms: 361.262764
   type: 'test'
   ...
 # Subtest: provider expiry releases hold and full refunds revoke tickets without reopening used capacity
 ok 21 - provider expiry releases hold and full refunds revoke tickets without reopening used capacity
   ---
-  duration_ms: 454.938599
+  duration_ms: 305.924192
   type: 'test'
   ...
 # Gagal membuat transaksi Midtrans: Error: timeout
@@ -135,183 +135,189 @@ ok 21 - provider expiry releases hold and full refunds revoke tickets without re
 # Subtest: gateway timeout never retries a possibly created payment or releases its quota early
 ok 22 - gateway timeout never retries a possibly created payment or releases its quota early
   ---
-  duration_ms: 235.871241
+  duration_ms: 139.664213
   type: 'test'
   ...
 # Subtest: buyer cannot overwrite another customer's profile and receipts never expose customer PII or QR secrets
 ok 23 - buyer cannot overwrite another customer's profile and receipts never expose customer PII or QR secrets
   ---
-  duration_ms: 237.734858
+  duration_ms: 136.908132
   type: 'test'
   ...
 # Subtest: database rate limiting remains atomic under concurrent requests
 ok 24 - database rate limiting remains atomic under concurrent requests
   ---
-  duration_ms: 38.164948
+  duration_ms: 27.993333
   type: 'test'
   ...
 # Subtest: visitor registration hashes passwords; login, session expiry and server-side revocation work
 ok 25 - visitor registration hashes passwords; login, session expiry and server-side revocation work
   ---
-  duration_ms: 1256.367556
+  duration_ms: 1312.323542
   type: 'test'
   ...
 # Subtest: orders are account-owned; matching email never claims historical orders; another account cannot replay an order
 ok 26 - orders are account-owned; matching email never claims historical orders; another account cannot replay an order
   ---
-  duration_ms: 856.053639
+  duration_ms: 1004.89876
   type: 'test'
   ...
 # Subtest: date-specific prices, product sessions and checkout share authoritative configuration
 ok 27 - date-specific prices, product sessions and checkout share authoritative configuration
   ---
-  duration_ms: 316.673662
+  duration_ms: 271.390659
   type: 'test'
   ...
 # Subtest: disabled and unconfigured product sessions cannot bypass checkout, including stale carts
 ok 28 - disabled and unconfigured product sessions cannot bypass checkout, including stale carts
   ---
-  duration_ms: 170.42781
+  duration_ms: 193.926829
   type: 'test'
   ...
 # Subtest: earliest available day skips sold out dates; unavailable days have no invented price; WIB boundary
 ok 29 - earliest available day skips sold out dates; unavailable days have no invented price; WIB boundary
   ---
-  duration_ms: 84.106378
+  duration_ms: 63.402374
   type: 'test'
   ...
 # Subtest: admin cannot shrink held quota or move a reserved session; price constraints and audit are persisted
 ok 30 - admin cannot shrink held quota or move a reserved session; price constraints and audit are persisted
   ---
-  duration_ms: 140.949692
+  duration_ms: 143.977969
   type: 'test'
   ...
 # Subtest: paid tickets are item-bound, downloadable PDFs contain QR; unpaid orders cannot download
 ok 31 - paid tickets are item-bound, downloadable PDFs contain QR; unpaid orders cannot download
   ---
-  duration_ms: 511.381704
+  duration_ms: 452.2254
   type: 'test'
   ...
 # Subtest: concurrent QR/manual check-in permits exactly one entry and records individual staff
 ok 32 - concurrent QR/manual check-in permits exactly one entry and records individual staff
   ---
-  duration_ms: 339.971381
+  duration_ms: 340.519349
   type: 'test'
   ...
 # Subtest: sandbox tickets are refused at the real gate unless an isolated test flag is set
 ok 33 - sandbox tickets are refused at the real gate unless an isolated test flag is set
   ---
-  duration_ms: 215.655306
+  duration_ms: 261.286373
   type: 'test'
   ...
 # Subtest: refunded tickets and inactive staff cannot check in; staff sessions revoke immediately
 ok 34 - refunded tickets and inactive staff cannot check in; staff sessions revoke immediately
   ---
-  duration_ms: 1120.391108
+  duration_ms: 1024.945694
   type: 'test'
   ...
 # Subtest: Google verified identity never links matching local email or accepts unverified email
 ok 35 - Google verified identity never links matching local email or accepts unverified email
   ---
-  duration_ms: 304.702744
+  duration_ms: 465.221475
   type: 'test'
   ...
 # Subtest: password reset is hashed, single-use under concurrency and revokes every visitor session
 ok 36 - password reset is hashed, single-use under concurrency and revokes every visitor session
   ---
-  duration_ms: 1520.157456
+  duration_ms: 1780.934017
   type: 'test'
   ...
 # Subtest: configured categories, program photo and policy come from DB; inactive category closes checkout
 ok 37 - configured categories, program photo and policy come from DB; inactive category closes checkout
   ---
-  duration_ms: 186.329255
+  duration_ms: 101.290339
   type: 'test'
   ...
 # Subtest: email outbox is committed once per booking/payment/ticket event and disabled provider is harmless
 ok 38 - email outbox is committed once per booking/payment/ticket event and disabled provider is harmless
   ---
-  duration_ms: 306.411463
+  duration_ms: 169.272507
   type: 'test'
   ...
 # Subtest: provider delivery failure never reverses paid status or blocks PDF; worker claims are atomic and retry idempotently
 ok 39 - provider delivery failure never reverses paid status or blocks PDF; worker claims are atomic and retry idempotently
   ---
-  duration_ms: 462.359896
+  duration_ms: 306.488387
   type: 'test'
   ...
 # Subtest: stale mail is not retried past the provider dedupe window; late settlement does not announce tickets
 ok 40 - stale mail is not retried past the provider dedupe window; late settlement does not announce tickets
   ---
-  duration_ms: 216.404708
+  duration_ms: 149.023755
   type: 'test'
   ...
 # Subtest: check-in history exposes staff/time/source and order reference without QR secrets
 ok 41 - check-in history exposes staff/time/source and order reference without QR secrets
   ---
-  duration_ms: 321.172532
+  duration_ms: 148.654791
   type: 'test'
   ...
 # Subtest: deny, failure and cancel release pending capacity once and never issue tickets
 ok 42 - deny, failure and cancel release pending capacity once and never issue tickets
   ---
-  duration_ms: 488.989558
+  duration_ms: 431.662443
   type: 'test'
   ...
 # Subtest: checkout rejects client pricing, fractional/negative quantities, duplicate lines, missing consent and totals above 20
 ok 43 - checkout rejects client pricing, fractional/negative quantities, duplicate lines, missing consent and totals above 20
   ---
-  duration_ms: 22.12367
+  duration_ms: 18.576205
   type: 'test'
   ...
 # Subtest: same-origin checks reject missing, opaque and sibling origins even behind TLS termination
 ok 44 - same-origin checks reject missing, opaque and sibling origins even behind TLS termination
   ---
-  duration_ms: 64.818969
+  duration_ms: 82.170727
   type: 'test'
   ...
 # Subtest: request body limit works without Content-Length and rejects invalid JSON
 ok 45 - request body limit works without Content-Length and rejects invalid JSON
   ---
-  duration_ms: 21.74402
+  duration_ms: 50.200352
   type: 'test'
   ...
 # Subtest: order capabilities are scope-bound and signature verification rejects tampering
 ok 46 - order capabilities are scope-bound and signature verification rejects tampering
   ---
-  duration_ms: 12.456815
+  duration_ms: 2.245711
   type: 'test'
   ...
 # Subtest: production keys and missing settings cannot enable sandbox sales
 ok 47 - production keys and missing settings cannot enable sandbox sales
   ---
-  duration_ms: 3.959198
+  duration_ms: 4.710798
+  type: 'test'
+  ...
+# Subtest: local demo payment bypass is limited to the isolated local demo database
+ok 48 - local demo payment bypass is limited to the isolated local demo database
+  ---
+  duration_ms: 4.059868
   type: 'test'
   ...
 # Subtest: cart planning rejects impossible dates and oversized or duplicate selections; account redirect stays internal
-ok 48 - cart planning rejects impossible dates and oversized or duplicate selections; account redirect stays internal
+ok 49 - cart planning rejects impossible dates and oversized or duplicate selections; account redirect stays internal
   ---
-  duration_ms: 11.159616
+  duration_ms: 9.818516
   type: 'test'
   ...
 # Subtest: sandbox QRIS charge uses the server total and shares the reservation deadline
-ok 49 - sandbox QRIS charge uses the server total and shares the reservation deadline
+ok 50 - sandbox QRIS charge uses the server total and shares the reservation deadline
   ---
-  duration_ms: 23.328231
+  duration_ms: 7.426833
   type: 'test'
   ...
 # Subtest: notification override is HTTPS-only and refuses shared DBs or a missing isolated-test flag
-ok 50 - notification override is HTTPS-only and refuses shared DBs or a missing isolated-test flag
+ok 51 - notification override is HTTPS-only and refuses shared DBs or a missing isolated-test flag
   ---
-  duration_ms: 1.362276
+  duration_ms: 2.244096
   type: 'test'
   ...
-1..50
-# tests 50
+1..51
+# tests 51
 # suites 0
-# pass 50
+# pass 51
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 16316.146132
+# duration_ms 14831.858226

@@ -5,7 +5,7 @@ import { checkoutSchema, providerStatusSchema } from "../lib/ticketing/validatio
 import { BookingError, boundedJson, equalSecret, orderAccess, requireSameOrigin, verifyNotification } from "../lib/ticketing/security";
 import { midtransProvider, sandboxNotificationOverride } from "../lib/ticketing/midtrans";
 import type { CheckoutProvider } from "../lib/ticketing/orders";
-import { productionConfig, sandboxConfig } from "../lib/ticketing/config";
+import { localDemoPaymentEnabled, productionConfig, sandboxConfig } from "../lib/ticketing/config";
 import { cartSchema, safeContinue } from "../lib/ticketing/portal-data";
 
 const valid = () => ({ requestKey: randomUUID(), scheduleId: "schedule", items: [{ productId: "adult", quantity: 2 }], customer: { name: "Pengunjung Uji", email: "uji@example.test", whatsapp: "081234567890" }, consent: true });
@@ -67,6 +67,22 @@ test("production keys and missing settings cannot enable sandbox sales", () => {
     assert.equal(productionConfig(), null); // sandbox key never opens production
   } finally { process.env = previous; }
   assert.equal(providerStatusSchema.safeParse({ order_id: "unknown" }).success, false);
+});
+
+test("local demo payment bypass is limited to the isolated local demo database", () => {
+  const previous = { ...process.env };
+  try {
+    Object.assign(process.env, { NODE_ENV: "development", TICKETING_DEMO_PAYMENT: "true", POSTGRES_URL: "postgresql://127.0.0.1/lembur_ticket_demo", DATABASE_URL: "postgresql://127.0.0.1/lembur_ticket_demo", DATABASE_URL_UNPOOLED: "postgresql://127.0.0.1/lembur_ticket_demo" });
+    assert.ok(localDemoPaymentEnabled());
+    process.env.TICKETING_DEMO_PAYMENT = "false";
+    assert.equal(localDemoPaymentEnabled(), false);
+    process.env.TICKETING_DEMO_PAYMENT = "true";
+    process.env.DATABASE_URL = "postgresql://127.0.0.1/ticketing_phase2_test";
+    assert.equal(localDemoPaymentEnabled(), false);
+    process.env.DATABASE_URL = "postgresql://127.0.0.1/lembur_ticket_demo";
+    Object.assign(process.env, { NODE_ENV: "production" });
+    assert.equal(localDemoPaymentEnabled(), false);
+  } finally { process.env = previous; }
 });
 
 test("cart planning rejects impossible dates and oversized or duplicate selections; account redirect stays internal", () => {

@@ -47,6 +47,20 @@ export function requireProduction() {
   return config;
 }
 
+// Demo lokal eksplisit: melewati seluruh panggilan gateway hanya pada database
+// `lembur_ticket_demo` di localhost. Tidak pernah aktif di production.
+export function localDemoPaymentEnabled() {
+  if (process.env.NODE_ENV === "production" || process.env.TICKETING_DEMO_PAYMENT !== "true") return false;
+  const urls = [process.env.POSTGRES_URL, process.env.DATABASE_URL, process.env.DATABASE_URL_UNPOOLED];
+  if (urls.some(value => !value)) return false;
+  return urls.every(value => {
+    try {
+      const url = new URL(value!);
+      return ["127.0.0.1", "localhost"].includes(url.hostname) && url.pathname === "/lembur_ticket_demo";
+    } catch { return false; }
+  });
+}
+
 // Alasan singkat (tanpa rahasia) kenapa sandbox tidak tersedia.
 export function sandboxBlockedReasons() {
   const reasons: string[] = [];

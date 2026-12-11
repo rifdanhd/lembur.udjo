@@ -22,3 +22,15 @@ Baseline: `e78c28e` (green public portal UI + QRIS/service fee/phone OTP/MONITOR
 - Apply the migration to an approved staging copy after backup + reconciliation; not applied to shared/production DB.
 - Real Midtrans HTTPS webhook, email inbox, physical gate camera, and production adapter remain out of scope/blocked.
 - No push, merge, or deploy performed.
+
+## 2026-12-11 — Local demo readiness on top of `7960175`
+
+- Pushed integration commit `7960175` to `origin/feat/public-portal-ui-reconcile` (no merge, no deploy).
+- Added `scripts/demo-setup.mjs`: isolated local seed (3 products, 42 sessions, visitor/STAFF/ADMIN/MONITOR accounts) with a hard guard on `postgresql://localhost/lembur_ticket_demo`.
+- Added `scripts/demo-pay.mjs`: simulated QR and settlement without any Midtrans request, same local-database guard.
+- Added `localDemoPaymentEnabled()` so local checkout skips the gateway only for `TICKETING_DEMO_PAYMENT=true` on the isolated demo database and non-production.
+- Verified manual flow on localhost: login → select date/session → cart → checkout → order → simulated QR → PAID → PDF, with zero outbound Midtrans requests.
+- Verified local schema migration `20261211100000_ticketing_capacity_ledger` and demo seed against the latest schema.
+- Visual check at 1440/768/390 px: no horizontal overflow; Barlow nav/body components and Libre Caslon headings retained; green palette `#1f4d36` retained. Only real difference vs live public is data state (demo sales open vs live sales closed) and the Next.js dev badge.
+- Re-ran `npm run test:ticketing` (51/51 PASS), `npm run test:booking-browser` (32/32 PASS), `npx tsc --noEmit`, and focused ESLint: PASS.
+- Guide: `docs/ticketing-local-demo.md`.

@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-10T23:30:09.065Z",
+  "runAt": "2026-12-11T00:39:07.764Z",
   "database": "Disposable local PostgreSQL; never the shared database",
   "provider": "Stubbed provider responses in integration suite",
   "exitCode": 0,
@@ -335,20 +335,27 @@
     },
     {
       "id": "INT-48",
+      "scenario": "local demo payment bypass is limited to the isolated local demo database",
+      "expected": "local demo payment bypass is limited to the isolated local demo database",
+      "actual": "All assertions passed on disposable local PostgreSQL",
+      "status": "PASS"
+    },
+    {
+      "id": "INT-49",
       "scenario": "cart planning rejects impossible dates and oversized or duplicate selections; account redirect stays internal",
       "expected": "cart planning rejects impossible dates and oversized or duplicate selections; account redirect stays internal",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-49",
+      "id": "INT-50",
       "scenario": "sandbox QRIS charge uses the server total and shares the reservation deadline",
       "expected": "sandbox QRIS charge uses the server total and shares the reservation deadline",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-50",
+      "id": "INT-51",
       "scenario": "notification override is HTTPS-only and refuses shared DBs or a missing isolated-test flag",
       "expected": "notification override is HTTPS-only and refuses shared DBs or a missing isolated-test flag",
       "actual": "All assertions passed on disposable local PostgreSQL",
