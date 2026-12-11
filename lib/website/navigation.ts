@@ -7,6 +7,13 @@ export type NavItem = { label: string; children: NavChild[] };
  */
 export const PRIMARY_NAV: NavItem[] = [
   {
+    label: "Tentang LUP",
+    children: [
+      { label: "Profil, Visi & Misi", href: "/tentang" },
+      { label: "Ruang dan Fasilitas", href: "/tentang#fasilitas" },
+    ],
+  },
+  {
     label: "Perjalanan",
     children: [
       { label: "Bab 01 · Ritual & Tradisi", href: "/#bab-01" },
@@ -18,9 +25,11 @@ export const PRIMARY_NAV: NavItem[] = [
   {
     label: "Pengalaman",
     children: [
-      { label: "Karesmen Udjo", href: "/#karesmen" },
-      { label: "Agrowalk", href: "/#agrowalk" },
-      { label: "Workshop Angklung", href: "/#workshop" },
+      { label: "Semua Program", href: "/program" },
+      { label: "SORA · Sounds & Orchestra", href: "/program#sora" },
+      { label: "Nyaba Lembur · Agrowalk", href: "/program#nyaba-lembur" },
+      { label: "Workshop Angklung", href: "/program#workshop-angklung" },
+      { label: "Botram dan Gastronomi", href: "/program#botram" },
     ],
   },
   {
@@ -53,6 +62,8 @@ export const PRIMARY_NAV: NavItem[] = [
 export const BASE_NAV_ANCHORS = ["beranda"];
 
 export const FOOTER_NAV_LINKS: NavChild[] = [
+  { label: "Tentang LUP", href: "/tentang" },
+  { label: "Program dan Pengalaman", href: "/program" },
   { label: "Perjalanan Angklung", href: "/#perjalanan" },
   { label: "Pengalaman", href: "/#pengalaman" },
   { label: "Fasilitas", href: "/#fasilitas" },
