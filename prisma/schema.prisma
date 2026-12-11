@@ -44,6 +44,29 @@ enum TicketStatus {
   CANCELLED
 }
 
+enum TicketClass {
+  MASUK
+  ATRAKSI
+  BUNDLING
+}
+
+enum VisitType {
+  INDIVIDU
+  KELUARGA
+  ROMBONGAN_SEKOLAH
+  KORPORAT
+  KOMUNITAS
+}
+
+enum CapacityDimension {
+  TICKET_CLASS
+  PRODUCT
+  BUNDLE
+  SCHEDULE
+  VISIT_TYPE
+  INSTITUTION
+}
+
 model User {
   id          String      @id @default(cuid())
   name        String?
@@ -77,15 +100,68 @@ model Product {
   categoryId  String?
   category    BookingCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   type        ProductType
+  ticketClass TicketClass @default(MASUK)
   price       Int
   active      Boolean     @default(true)
+  allowedWeekdays Int[]   @default([])
   orderItems  OrderItem[]
   schedules   ProductSchedule[]
+  bundleItems BundleItem[] @relation("BundleItems")
+  bundleParts BundleItem[] @relation("BundleParts")
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
   @@index([active, type])
   @@index([categoryId])
+}
+
+// Holidays and scheduled closures. A date here rejects new booking capacity.
+model ClosedDate {
+  id        String   @id @default(cuid())
+  date      DateTime @db.Date @unique
+  reason    String?
+  createdAt DateTime @default(now())
+}
+
+// Composition of a BUNDLING product. One bundle holds every component's quota
+// in a single all-or-nothing transaction.
+model BundleItem {
+  bundleId    String
+  componentId String
+  quantity    Int      @default(1)
+  bundle      Product  @relation("BundleItems", fields: [bundleId], references: [id], onDelete: Cascade)
+  component   Product  @relation("BundleParts", fields: [componentId], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now())
+
+  @@id([bundleId, componentId])
+  @@index([componentId])
+}
+
+// Capacity ceilings per day and dimension. day "*" is the recurring default.
+model CapacityLimit {
+  id        String            @id @default(cuid())
+  day       String
+  dimension CapacityDimension
+  refId     String
+  capacity  Int
+  updatedAt DateTime          @updatedAt
+
+  @@unique([day, dimension, refId])
+  @@index([dimension, refId])
+}
+
+// Reserved/sold counters per day and dimension, updated atomically.
+model CapacityUsage {
+  id        String            @id @default(cuid())
+  day       String
+  dimension CapacityDimension
+  refId     String
+  reserved  Int               @default(0)
+  sold      Int               @default(0)
+  updatedAt DateTime          @updatedAt
+
+  @@unique([day, dimension, refId])
+  @@index([dimension, refId])
 }
 
 model BookingCategory {
@@ -150,6 +226,9 @@ model Order {
   totalAmount Int
   expiresAt   DateTime
   paidAt      DateTime?
+  capacityDay String?
+  capacityDemands Json?
+  isSandbox   Boolean      @default(false)
   requestKeyHash String?    @unique
   requestHash    String?
   visitorId     String?
@@ -280,6 +359,7 @@ model Ticket {
   code        String       @unique
   qrToken     String       @unique
   status      TicketStatus @default(ISSUED)
+  isSandbox   Boolean      @default(false)
   issuedAt    DateTime     @default(now())
   usedAt      DateTime?
   checkIn     CheckIn?

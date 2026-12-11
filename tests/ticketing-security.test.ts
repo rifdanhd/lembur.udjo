@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
 import { checkoutSchema, providerStatusSchema } from "../lib/ticketing/validation";
 import { BookingError, boundedJson, equalSecret, orderAccess, requireSameOrigin, verifyNotification } from "../lib/ticketing/security";
-import { validCheckoutUrl, midtransProvider, sandboxNotificationOverride } from "../lib/ticketing/midtrans";
+import { midtransProvider, sandboxNotificationOverride } from "../lib/ticketing/midtrans";
 import type { CheckoutProvider } from "../lib/ticketing/orders";
-import { sandboxConfig } from "../lib/ticketing/config";
+import { productionConfig, sandboxConfig } from "../lib/ticketing/config";
 import { cartSchema, safeContinue } from "../lib/ticketing/portal-data";
 
 const valid = () => ({ requestKey: randomUUID(), scheduleId: "schedule", items: [{ productId: "adult", quantity: 2 }], customer: { name: "Pengunjung Uji", email: "uji@example.test", whatsapp: "081234567890" }, consent: true });
@@ -43,11 +43,6 @@ test("order capabilities are scope-bound and signature verification rejects tamp
   assert.throws(() => verifyNotification({ ...body, gross_amount: "1.00" }, secret), BookingError);
 });
 
-test("checkout redirects allow only the sandbox hosted payment domain", () => {
-  assert.ok(validCheckoutUrl("https://app.sandbox.midtrans.com/snap/v4/redirection/test"));
-  for (const url of ["https://evil.test/snap/test", "https://app.midtrans.com/snap/test", "https://app.sandbox.midtrans.com.evil.test/snap/test", "javascript:alert(1)", "https://user@app.sandbox.midtrans.com/snap/test", "http://app.sandbox.midtrans.com/snap/test"]) assert.equal(validCheckoutUrl(url), false);
-});
-
 test("production keys and missing settings cannot enable sandbox sales", () => {
   const previous = { ...process.env };
   try {
@@ -65,9 +60,11 @@ test("production keys and missing settings cannot enable sandbox sales", () => {
     process.env.MIDTRANS_IS_PRODUCTION = "false";
     // Built from parts so push protection does not mistake this fake for a real key.
     process.env.MIDTRANS_SERVER_KEY = ["Mid", "server", "Ab3dEf6hIj9kLm2nOp5qRs8t"].join("-");
-    assert.ok(sandboxConfig()); // newer sandbox keys carry no SB- prefix
+    assert.equal(sandboxConfig(), null); // production-shaped key never opens sandbox
     process.env.MIDTRANS_SERVER_KEY = "Mid-server-production-key";
     assert.equal(sandboxConfig(), null);
+    process.env.MIDTRANS_SERVER_KEY = "SB-Mid-server-test-key-for-tests";
+    assert.equal(productionConfig(), null); // sandbox key never opens production
   } finally { process.env = previous; }
   assert.equal(providerStatusSchema.safeParse({ order_id: "unknown" }).success, false);
 });
@@ -82,20 +79,21 @@ test("cart planning rejects impossible dates and oversized or duplicate selectio
   assert.equal(safeContinue("/checkout"), "/checkout");
 });
 
-test("sandbox request returns to the account order page and shares the server reservation deadline", async () => {
+test("sandbox QRIS charge uses the server total and shares the reservation deadline", async () => {
   const previous = { ...process.env }; const originalFetch = globalThis.fetch;
   try {
     Object.assign(process.env, { TICKETING_SALES_APPROVED: "true", TICKETING_SANDBOX_ENABLED: "true", TICKETING_SECRET: "x".repeat(32), MIDTRANS_SERVER_KEY: "SB-Mid-server-key-for-unit-tests", MIDTRANS_IS_PRODUCTION: "false" });
-    let payload: Record<string, unknown> = {};
+    let payload: Record<string, unknown> = {}; let target = "";
     globalThis.fetch = async (url, init) => {
-      assert.equal(url, "https://app.sandbox.midtrans.com/snap/v1/transactions");
-      payload = JSON.parse(String(init?.body));
-      return Response.json({ redirect_url: "https://app.sandbox.midtrans.com/snap/v4/redirection/test" });
+      target = String(url); payload = JSON.parse(String(init?.body));
+      return Response.json({ status_code: "201", transaction_id: "tx-test", order_id: "LU-012345678901234567890123", gross_amount: "75000.00", payment_type: "qris", transaction_status: "pending", qr_string: "000201-test" });
     };
     const order = { orderNumber: "LU-012345678901234567890123", totalAmount: 75000, expiresAt: new Date("2026-12-01T03:15:00Z"), items: [{ productId: "adult", productName: "Tiket Uji", unitPrice: 75000, quantity: 1 }] } as unknown as Parameters<CheckoutProvider["create"]>[0];
-    await midtransProvider().create(order, { name: "Pengunjung Uji", email: "uji@example.invalid", whatsapp: "081234567890" });
-    assert.deepEqual(payload.callbacks, { finish: "https://ticket.lemburudjoparahyangan.com/pesanan/LU-012345678901234567890123" });
+    const session = await midtransProvider().create(order, { name: "Pengunjung Uji", email: "uji@example.invalid", whatsapp: "081234567890" });
+    assert.equal(target, "https://api.sandbox.midtrans.com/v2/charge");
+    assert.deepEqual(payload.transaction_details, { order_id: "LU-012345678901234567890123", gross_amount: 75000 });
     assert.deepEqual(payload.expiry, { start_time: "2026-12-01 03:00:00 +0000", unit: "minutes", duration: 15 });
+    assert.equal(session.qrString, "000201-test");
   } finally { process.env = previous; globalThis.fetch = originalFetch; }
 });
 

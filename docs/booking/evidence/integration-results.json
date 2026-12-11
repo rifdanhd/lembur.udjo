@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-11-13T23:41:41.729Z",
+  "runAt": "2026-12-10T23:30:09.065Z",
   "database": "Disposable local PostgreSQL; never the shared database",
   "provider": "Stubbed provider responses in integration suite",
   "exitCode": 0,
@@ -230,99 +230,99 @@
     },
     {
       "id": "INT-33",
+      "scenario": "sandbox tickets are refused at the real gate unless an isolated test flag is set",
+      "expected": "sandbox tickets are refused at the real gate unless an isolated test flag is set",
+      "actual": "All assertions passed on disposable local PostgreSQL",
+      "status": "PASS"
+    },
+    {
+      "id": "INT-34",
       "scenario": "refunded tickets and inactive staff cannot check in; staff sessions revoke immediately",
       "expected": "refunded tickets and inactive staff cannot check in; staff sessions revoke immediately",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-34",
+      "id": "INT-35",
       "scenario": "Google verified identity never links matching local email or accepts unverified email",
       "expected": "Google verified identity never links matching local email or accepts unverified email",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-35",
+      "id": "INT-36",
       "scenario": "password reset is hashed, single-use under concurrency and revokes every visitor session",
       "expected": "password reset is hashed, single-use under concurrency and revokes every visitor session",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-36",
+      "id": "INT-37",
       "scenario": "configured categories, program photo and policy come from DB; inactive category closes checkout",
       "expected": "configured categories, program photo and policy come from DB; inactive category closes checkout",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-37",
+      "id": "INT-38",
       "scenario": "email outbox is committed once per booking/payment/ticket event and disabled provider is harmless",
       "expected": "email outbox is committed once per booking/payment/ticket event and disabled provider is harmless",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-38",
+      "id": "INT-39",
       "scenario": "provider delivery failure never reverses paid status or blocks PDF; worker claims are atomic and retry idempotently",
       "expected": "provider delivery failure never reverses paid status or blocks PDF; worker claims are atomic and retry idempotently",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-39",
+      "id": "INT-40",
       "scenario": "stale mail is not retried past the provider dedupe window; late settlement does not announce tickets",
       "expected": "stale mail is not retried past the provider dedupe window; late settlement does not announce tickets",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-40",
+      "id": "INT-41",
       "scenario": "check-in history exposes staff/time/source and order reference without QR secrets",
       "expected": "check-in history exposes staff/time/source and order reference without QR secrets",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-41",
+      "id": "INT-42",
       "scenario": "deny, failure and cancel release pending capacity once and never issue tickets",
       "expected": "deny, failure and cancel release pending capacity once and never issue tickets",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-42",
+      "id": "INT-43",
       "scenario": "checkout rejects client pricing, fractional/negative quantities, duplicate lines, missing consent and totals above 20",
       "expected": "checkout rejects client pricing, fractional/negative quantities, duplicate lines, missing consent and totals above 20",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-43",
+      "id": "INT-44",
       "scenario": "same-origin checks reject missing, opaque and sibling origins even behind TLS termination",
       "expected": "same-origin checks reject missing, opaque and sibling origins even behind TLS termination",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-44",
+      "id": "INT-45",
       "scenario": "request body limit works without Content-Length and rejects invalid JSON",
       "expected": "request body limit works without Content-Length and rejects invalid JSON",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
     {
-      "id": "INT-45",
+      "id": "INT-46",
       "scenario": "order capabilities are scope-bound and signature verification rejects tampering",
       "expected": "order capabilities are scope-bound and signature verification rejects tampering",
-      "actual": "All assertions passed on disposable local PostgreSQL",
-      "status": "PASS"
-    },
-    {
-      "id": "INT-46",
-      "scenario": "checkout redirects allow only the sandbox hosted payment domain",
-      "expected": "checkout redirects allow only the sandbox hosted payment domain",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },
@@ -342,8 +342,8 @@
     },
     {
       "id": "INT-49",
-      "scenario": "sandbox request returns to the account order page and shares the server reservation deadline",
-      "expected": "sandbox request returns to the account order page and shares the server reservation deadline",
+      "scenario": "sandbox QRIS charge uses the server total and shares the reservation deadline",
+      "expected": "sandbox QRIS charge uses the server total and shares the reservation deadline",
       "actual": "All assertions passed on disposable local PostgreSQL",
       "status": "PASS"
     },

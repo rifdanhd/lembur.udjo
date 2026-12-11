@@ -10,7 +10,7 @@ const dir = mkdtempSync(join(tmpdir(), "lembur-ticketing-tests-"));
 const port = 54000 + Math.floor(Math.random() * 5000);
 const user = userInfo().username;
 const url = `postgresql://${encodeURIComponent(user)}@127.0.0.1:${port}/ticketing_phase2_test?schema=ticketing`;
-const env = { ...process.env, NODE_ENV: "test", DATABASE_URL: url, POSTGRES_URL: url, DATABASE_URL_UNPOOLED: url, TICKETING_TEST_DATABASE_URL: url };
+const env = { ...process.env, NODE_ENV: "test", DATABASE_URL: url, POSTGRES_URL: url, DATABASE_URL_UNPOOLED: url, TICKETING_TEST_DATABASE_URL: url, TICKETING_SANDBOX_GATE_TEST_ENABLED: "true" };
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { encoding: "utf8", env, ...options });
   if (args.includes("--test")) {

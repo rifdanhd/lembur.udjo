@@ -10,6 +10,7 @@ import { registerVisitor, loginVisitor, visitorSession, createVisitorSession, ow
 import { digest } from "../lib/ticketing/security";
 import { bookingDates, pricedSessions, selectedPrice, jakartaDate } from "../lib/ticketing/availability";
 import { checkInTicket, ticketDownloadData } from "../lib/ticketing/tickets";
+import { TICKET_SERVICE_FEE } from "../lib/ticketing/pricing";
 import { ticketPdf } from "../lib/ticketing/ticket-pdf";
 import { googleVisitor } from "../lib/ticketing/google-auth";
 import { createReset, resetPassword } from "../lib/ticketing/password-reset";
@@ -27,7 +28,7 @@ let productId: string;
 let scheduleId: string;
 
 beforeEach(async () => {
-  await db.$transaction([db.emailDelivery.deleteMany(), db.checkIn.deleteMany(), db.ticket.deleteMany(), db.payment.deleteMany(), db.orderItem.deleteMany(), db.order.deleteMany(), db.passwordReset.deleteMany(), db.oAuthAttempt.deleteMany(), db.staffSession.deleteMany(), db.user.deleteMany(), db.visitorSession.deleteMany(), db.visitorAccount.deleteMany(), db.customer.deleteMany(), db.productSchedule.deleteMany(), db.product.deleteMany(), db.bookingCategory.deleteMany(), db.schedule.deleteMany(), db.auditLog.deleteMany(), db.rateLimit.deleteMany()]);
+  await db.$transaction([db.capacityUsage.deleteMany(), db.capacityLimit.deleteMany(), db.closedDate.deleteMany(), db.bundleItem.deleteMany(), db.emailDelivery.deleteMany(), db.checkIn.deleteMany(), db.ticket.deleteMany(), db.payment.deleteMany(), db.orderItem.deleteMany(), db.order.deleteMany(), db.passwordReset.deleteMany(), db.oAuthAttempt.deleteMany(), db.staffSession.deleteMany(), db.user.deleteMany(), db.visitorSession.deleteMany(), db.visitorAccount.deleteMany(), db.customer.deleteMany(), db.productSchedule.deleteMany(), db.product.deleteMany(), db.bookingCategory.deleteMany(), db.schedule.deleteMany(), db.auditLog.deleteMany(), db.rateLimit.deleteMany()]);
   const product = await db.product.create({ data: { name: "Tiket Uji", slug: "test", type: "ADULT", price: 75000 } });
   const date = new Date(Date.now() + 86_400_000);
   const schedule = await db.schedule.create({ data: { date, session: "13:00", capacity: 5 } });
@@ -49,7 +50,7 @@ test("10 simultaneous buyers cannot oversell 5 seats; totals and 15-minute hold 
   assert.equal(schedule.reserved, 5); assert.equal(schedule.sold, 0);
   const orders = await db.order.findMany();
   assert.equal(orders.length, 5);
-  assert.ok(orders.every((order) => order.totalAmount === 75000 && Math.abs(order.expiresAt.getTime() - order.createdAt.getTime() - 900000) < 2000));
+  assert.ok(orders.every((order) => order.totalAmount === 75000 + TICKET_SERVICE_FEE && Math.abs(order.expiresAt.getTime() - order.createdAt.getTime() - 900000) < 2000));
 });
 
 test("concurrent retries create exactly one order; changed payload cannot reuse its key", async () => {
@@ -82,7 +83,7 @@ test("concurrent signed webhook replay issues tickets and converts reserved quot
   const key = "sandbox-server-key";
   const notification = { ...status(order), signature_key: "" };
   notification.signature_key = createHash("sha512").update(notification.order_id + notification.status_code + notification.gross_amount + key).digest("hex");
-  const provider: CheckoutProvider = { async create() { return "unused"; }, async status() { return status(order); } };
+  const provider: CheckoutProvider = { async create() { return {}; }, async status() { return status(order); } };
   await Promise.all(Array.from({ length: 5 }, () => processNotification(db, notification, key, provider)));
   const result = await receipt(db, order.orderNumber);
   assert.equal(result.status, "PAID"); assert.equal(result.tickets.length, 2);
@@ -99,7 +100,7 @@ test("valid signature with forged success cannot override provider pending; bad 
   const body = { ...status(order), signature_key: "" };
   body.signature_key = createHash("sha512").update(body.order_id + body.status_code + body.gross_amount + key).digest("hex");
   let calls = 0;
-  const provider: CheckoutProvider = { async create() { return "unused"; }, async status() { calls++; return status(order, "pending"); } };
+  const provider: CheckoutProvider = { async create() { return {}; }, async status() { calls++; return status(order, "pending"); } };
   await processNotification(db, body, key, provider);
   assert.equal((await receipt(db, order.orderNumber)).status, "PENDING");
   await assert.rejects(processNotification(db, { ...body, signature_key: "0".repeat(128) }, key, provider), isError("INVALID_SIGNATURE"));
@@ -201,13 +202,13 @@ test("date-specific prices, product sessions and checkout share authoritative co
   assert.equal(selectedPrice(result, productId, scheduleId), 91000);
   assert.equal(selectedPrice(result, productId, second.id), 62000);
   const order = await reserveOrder(db, { ...input(2), scheduleId: second.id });
-  assert.equal(order.totalAmount, 124000);
+  assert.equal(order.totalAmount, 124000 + TICKET_SERVICE_FEE);
   assert.equal(order.items[0].unitPrice, 62000);
   assert.equal(order.items[0].scheduleId, second.id);
   assert.equal((await receipt(db, order.orderNumber)).items[0].date, second.date.toISOString().slice(0, 10));
   await saveCatalog(db, { action: "offer", productId, scheduleId: second.id, price: 64000, active: true });
-  assert.equal((await receipt(db, order.orderNumber)).totalAmount, 124000);
-  assert.equal((await reserveOrder(db, { ...input(), scheduleId: second.id })).totalAmount, 64000);
+  assert.equal((await receipt(db, order.orderNumber)).totalAmount, 124000 + TICKET_SERVICE_FEE);
+  assert.equal((await reserveOrder(db, { ...input(), scheduleId: second.id })).totalAmount, 64000 + TICKET_SERVICE_FEE);
 });
 
 test("disabled and unconfigured product sessions cannot bypass checkout, including stale carts", async () => {
@@ -219,7 +220,8 @@ test("disabled and unconfigured product sessions cannot bypass checkout, includi
 });
 
 test("earliest available day skips sold out dates; unavailable days have no invented price; WIB boundary", async () => {
-  await db.schedule.update({ where: { id: scheduleId }, data: { sold: 5 } });
+  const first = await db.schedule.findUniqueOrThrow({ where: { id: scheduleId } });
+  await db.capacityUsage.create({ data: { day: first.date.toISOString().slice(0, 10), dimension: "SCHEDULE", refId: scheduleId, sold: 5 } });
   const second = await db.schedule.create({ data: { date: new Date(Date.now() + 3 * 86400000), session: "10:00", capacity: 3 } });
   const result = await catalog(db, true);
   const days = bookingDates(result, productId);
@@ -266,6 +268,23 @@ test("concurrent QR/manual check-in permits exactly one entry and records indivi
   assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
   assert.equal(await db.checkIn.count({ where: { ticketId: ticket.id, checkedById: staff.id } }), 1);
   assert.equal((await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } })).status, "USED");
+});
+
+test("sandbox tickets are refused at the real gate unless an isolated test flag is set", async () => {
+  const staff = await db.user.create({ data: { email: "gate@example.test", role: "STAFF", active: true } });
+  const order = await reserveOrder(db, input()); await applyPaymentStatus(db, status(order));
+  const ticket = await db.ticket.findFirstOrThrow();
+  const schedule = await db.schedule.findUniqueOrThrow({ where: { id: scheduleId } });
+  const visit = new Date(`${schedule.date.toISOString().slice(0, 10)}T10:00:00+07:00`);
+  const previous = process.env.TICKETING_SANDBOX_GATE_TEST_ENABLED;
+  try {
+    delete process.env.TICKETING_SANDBOX_GATE_TEST_ENABLED;
+    await assert.rejects(checkInTicket(db, staff.id, ticket.code, visit), isError("TEST_TICKET"));
+    assert.equal(await db.checkIn.count(), 0);
+  } finally {
+    if (previous === undefined) delete process.env.TICKETING_SANDBOX_GATE_TEST_ENABLED;
+    else process.env.TICKETING_SANDBOX_GATE_TEST_ENABLED = previous;
+  }
 });
 
 test("refunded tickets and inactive staff cannot check in; staff sessions revoke immediately", async () => {

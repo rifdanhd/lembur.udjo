@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-11-13T23:54:00.594Z",
+  "runAt": "2026-12-10T23:57:53.966Z",
   "database": "disposable local PostgreSQL",
   "payment": "provider simulated in harness; no real Midtrans transaction",
   "results": [
@@ -7,7 +7,7 @@
       "id": "UI-desktop-1",
       "feature": "Earliest available date and responsive width (1440px)",
       "expected": "Sold-out disabled; earliest available selected; no page overflow",
-      "actual": "2026-11-15 selected, 2026-11-14 disabled",
+      "actual": "2026-12-12 selected, 2026-12-11 disabled",
       "status": "PASS"
     },
     {
@@ -21,7 +21,7 @@
       "id": "UI-desktop-2",
       "feature": "Keyboard changes date, session and price",
       "expected": "Next available date and IDR 63,000",
-      "actual": "2026-11-17, 13:00 WIB, Rp63.000",
+      "actual": "2026-12-14, 13:00 WIB, Rp63.000",
       "status": "PASS"
     },
     {
@@ -48,15 +48,15 @@
     {
       "id": "CHECKOUT-HTTP",
       "feature": "Browser submits checkout through real reservation API",
-      "expected": "Owned PENDING order stored with total 126000 and selected schedule",
-      "actual": "Order stored, total 126000, correct visitor; fake gateway key intentionally cannot pay",
+      "expected": "Owned PENDING order stored with total 128100 (126000 + service fee) and selected schedule",
+      "actual": "Order stored, total 128100, correct visitor; fake gateway key intentionally cannot pay",
       "status": "PASS"
     },
     {
       "id": "UI-tablet-1",
       "feature": "Earliest available date and responsive width (768px)",
       "expected": "Sold-out disabled; earliest available selected; no page overflow",
-      "actual": "2026-11-15 selected, 2026-11-14 disabled",
+      "actual": "2026-12-12 selected, 2026-12-11 disabled",
       "status": "PASS"
     },
     {
@@ -70,7 +70,7 @@
       "id": "UI-tablet-2",
       "feature": "Keyboard changes date, session and price",
       "expected": "Next available date and IDR 63,000",
-      "actual": "2026-11-17, 13:00 WIB, Rp63.000",
+      "actual": "2026-12-14, 13:00 WIB, Rp63.000",
       "status": "PASS"
     },
     {
@@ -98,7 +98,7 @@
       "id": "UI-mobile-1",
       "feature": "Earliest available date and responsive width (390px)",
       "expected": "Sold-out disabled; earliest available selected; no page overflow",
-      "actual": "2026-11-15 selected, 2026-11-14 disabled",
+      "actual": "2026-12-12 selected, 2026-12-11 disabled",
       "status": "PASS"
     },
     {
@@ -112,7 +112,7 @@
       "id": "UI-mobile-2",
       "feature": "Keyboard changes date, session and price",
       "expected": "Next available date and IDR 63,000",
-      "actual": "2026-11-17, 13:00 WIB, Rp63.000",
+      "actual": "2026-12-14, 13:00 WIB, Rp63.000",
       "status": "PASS"
     },
     {

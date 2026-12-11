@@ -15,7 +15,7 @@ const dir = mkdtempSync(join(tmpdir(), "lup-booking-browser-"));
 const port = 56000 + Math.floor(Math.random() * 2000);
 const webPort = 3200 + Math.floor(Math.random() * 400);
 const url = `postgresql://${encodeURIComponent(userInfo().username)}@127.0.0.1:${port}/ticketing_browser_test?schema=ticketing`;
-const env = { ...process.env, NODE_ENV: "development", DATABASE_URL: url, POSTGRES_URL: url, DATABASE_URL_UNPOOLED: url, LUP_TEST_DIST_DIR: ".next-booking-tests", TICKETING_SANDBOX_ENABLED: "true", TICKETING_SALES_APPROVED: "true", TICKETING_SECRET: "local-browser-test-secret-12345678901234567890", TICKETING_TRUST_PROXY: "false", MIDTRANS_SERVER_KEY: "SB-Mid-server-local-browser-test-only", MIDTRANS_IS_PRODUCTION: "false", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", RESEND_API_KEY: "", NEXT_PUBLIC_SHOW_COMING_SOON: "false", BOOKING_PUBLIC_URL: `http://127.0.0.1:${webPort}`, CRM_SECRET: "local-browser-crm-secret-1234567890", CRM_PASSWORD: "local-browser-crm-password" };
+const env = { ...process.env, NODE_ENV: "development", DATABASE_URL: url, POSTGRES_URL: url, DATABASE_URL_UNPOOLED: url, LUP_TEST_DIST_DIR: ".next-booking-tests", TICKETING_SANDBOX_ENABLED: "true", TICKETING_SALES_APPROVED: "true", TICKETING_SANDBOX_GATE_TEST_ENABLED: "true", TICKETING_SECRET: "local-browser-test-secret-12345678901234567890", TICKETING_TRUST_PROXY: "false", MIDTRANS_SERVER_KEY: "SB-Mid-server-local-browser-test-only", MIDTRANS_IS_PRODUCTION: "false", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", RESEND_API_KEY: "", NEXT_PUBLIC_SHOW_COMING_SOON: "false", BOOKING_PUBLIC_URL: `http://127.0.0.1:${webPort}`, CRM_SECRET: "local-browser-crm-secret-1234567890", CRM_PASSWORD: "local-browser-crm-password" };
 function run(command, args) {
   const result = spawnSync(command, args, { env, encoding: "utf8" });
   if (result.status !== 0) throw new Error(result.stderr || result.stdout || `Failed: ${command}`);
@@ -36,7 +36,8 @@ try {
   const dates = [day(1), day(2), day(4)];
   const sessions = [];
   for (const [i, date] of dates.entries()) {
-    const schedule = await db.schedule.create({ data: { date: new Date(date), session: "13:00", capacity: i === 0 ? 1 : 8, sold: i === 0 ? 1 : 0 } });
+    const schedule = await db.schedule.create({ data: { date: new Date(date), session: "13:00", capacity: i === 0 ? 1 : 8 } });
+    if (i === 0) await db.capacityUsage.create({ data: { day: date, dimension: "SCHEDULE", refId: schedule.id, sold: 1 } });
     await db.productSchedule.create({ data: { productId: product.id, scheduleId: schedule.id, price: [71000, 82000, 63000][i], active: true } }); sessions.push(schedule);
   }
   const visitor = await db.visitorAccount.create({ data: { name: "QA Pengunjung", email: "browser@example.test", passwordHash: await hashPassword("Browser-Test-Panjang-123") } });
@@ -77,7 +78,7 @@ try {
     await page.getByText("Tanggal ini belum tersedia. Pilih tanggal lain.").waitFor();
     assert.equal(await page.locator(`[data-date="${dates[2]}"]`).getAttribute("aria-pressed"), "true");
     record(`UI-${name}-3`, "Calendar rejects sold-out day", "Selection unchanged and error announced", "Selection unchanged; live message shown");
-    await page.getByLabel("Jumlah pengunjung").fill("2");
+    await page.locator("#visitor-count").fill("2");
     await page.getByRole("button", { name: "Tambahkan ke keranjang" }).click();
     const cart = await page.evaluate(() => JSON.parse(localStorage.getItem("lup-ticket-cart-v1")));
     assert.equal(cart[0].date, dates[2]); assert.equal(cart[0].scheduleId, sessions[2].id); assert.equal(cart[0].quantity, 2);
@@ -86,17 +87,18 @@ try {
     await page.screenshot({ path: `${evidence}/date-selector-${name}.png`, fullPage: true });
     // Login and test the real checkout UI total without contacting Midtrans.
     const login = await context.request.post(`${base}/api/ticketing/auth/login`, { headers: { Origin: base }, data: { email: visitor.email, password: "Browser-Test-Panjang-123" } }); assert.equal(login.status(), 200);
-    await page.goto(`${base}/checkout`); await page.getByText(/126\.000/).waitFor();
+    await page.goto(`${base}/checkout`); await page.waitForFunction(() => document.body.innerText.includes("126.000"));
     record(`UI-${name}-5`, "Checkout reads current backend session price", "2 × 63,000 = 126,000", "Rp126.000 rendered from configured session");
     if (name === "desktop") {
       await page.getByLabel("Nomor WhatsApp").fill("081234567890");
-      await page.getByRole("checkbox").check();
-      await page.getByRole("button", { name: "Buat pesanan & lanjut pembayaran" }).click();
+      await page.locator('input[name="consent"]').check();
+      await page.getByRole("button", { name: "BAYAR DENGAN QRIS" }).click();
+      await page.getByRole("button", { name: "SUDAH SESUAI" }).click();
       await page.waitForURL(/\/pesanan\/LU-[a-f0-9]{24}$/, { timeout: 60000 });
       const number = new URL(page.url()).pathname.split("/").at(-1);
       browserOrder = await db.order.findUniqueOrThrow({ where: { orderNumber: number } });
-      assert.equal(browserOrder.totalAmount, 126000); assert.equal(browserOrder.visitorId, visitor.id); assert.equal(browserOrder.status, "PENDING");
-      record("CHECKOUT-HTTP", "Browser submits checkout through real reservation API", "Owned PENDING order stored with total 126000 and selected schedule", "Order stored, total 126000, correct visitor; fake gateway key intentionally cannot pay");
+      assert.equal(browserOrder.totalAmount, 126000 + 2100); assert.equal(browserOrder.visitorId, visitor.id); assert.equal(browserOrder.status, "PENDING");
+      record("CHECKOUT-HTTP", "Browser submits checkout through real reservation API", "Owned PENDING order stored with total 128100 (126000 + service fee) and selected schedule", "Order stored, total 128100, correct visitor; fake gateway key intentionally cannot pay");
     }
     await context.close();
   }
@@ -104,7 +106,7 @@ try {
   await page.goto(`${base}/masuk`); await page.locator("header").getByRole("button", { name: "Masuk", exact: true }).filter({ visible: true }).click();
   const dialog = page.getByRole("dialog"); await dialog.waitFor(); await page.keyboard.press("Escape"); assert.equal(await dialog.isVisible(), false);
   record("AUTH-MODAL", "Login dialog keyboard close", "Escape closes dialog", "Dialog closed");
-  await page.goto(`${base}/checkout`); await page.getByText("Masuk untuk melanjutkan", { exact: true }).waitFor();
+  await page.goto(`${base}/checkout`); await page.getByText("Masuk untuk Melanjutkan Pemesanan", { exact: true }).waitFor();
   const guest = await context.request.post(`${base}/api/ticketing/orders`, { headers: { Origin: base }, data: { requestKey: crypto.randomUUID(), scheduleId: sessions[2].id, items: [{ productId: product.id, quantity: 1 }], customer: { name: "Tamu QA", email: "guest@example.test", whatsapp: "081234567890" }, consent: true } }); assert.equal(guest.status(), 401);
   record("GUEST-ACCOUNT-POLICY", "Guest can plan but checkout requires an account", "Login prompt and API 401; no guest order", "Login prompt rendered; API 401");
   const login = await context.request.post(`${base}/api/ticketing/auth/login`, { headers: { Origin: base }, data: { email: visitor.email, password: "Browser-Test-Panjang-123" } }); assert.equal(login.status(), 200);
@@ -140,7 +142,7 @@ try {
   const current = await db.schedule.create({ data: { date: new Date(today), session: "23:59", capacity: 3 } });
   await db.productSchedule.create({ data: { productId: product.id, scheduleId: current.id, price: 63000 } });
   const checkOrder = await reserveOrder(db, { requestKey: crypto.randomUUID(), scheduleId: current.id, items: [{ productId: product.id, quantity: 1 }], customer: { name: visitor.name, email: visitor.email, whatsapp: "081234567890" }, consent: true }, new Date(), visitor.id);
-  await applyPaymentStatus(db, { order_id: checkOrder.orderNumber, transaction_id: "checkin-browser-simulated", gross_amount: "63000.00", status_code: "200", transaction_status: "settlement", currency: "IDR" });
+  await applyPaymentStatus(db, { order_id: checkOrder.orderNumber, transaction_id: "checkin-browser-simulated", gross_amount: `${checkOrder.totalAmount}.00`, status_code: "200", transaction_status: "settlement", currency: "IDR" });
   const checkTicket = await db.ticket.findFirstOrThrow({ where: { orderId: checkOrder.id } });
   const check = data => staffContext.request.post(`${base}/api/staff/check-in`, { headers: { Origin: base }, data });
   assert.equal((await check({ code: `LUP1:${checkTicket.code}:${checkTicket.qrToken}` })).status(), 200);
