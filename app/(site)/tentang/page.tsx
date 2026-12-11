@@ -65,7 +65,7 @@ export default function TentangLupPage() {
           </div>
         </section>
 
-        <section className="px-5 py-20 sm:px-8 sm:py-28">
+        <section id="fasilitas" className="scroll-mt-24 px-5 py-20 sm:px-8 sm:py-28">
           <div className="mx-auto max-w-6xl">
             <p className="text-xs font-bold uppercase tracking-[.22em] text-[#547460]">Kawasan dan ruang budaya</p>
             <h2 className="mt-4 max-w-3xl font-playfair text-3xl leading-tight sm:text-5xl">Satu lembur, banyak ruang untuk bertemu.</h2>
