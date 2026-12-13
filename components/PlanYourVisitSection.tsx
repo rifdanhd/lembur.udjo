@@ -13,16 +13,16 @@ if (typeof window !== "undefined") gsap.registerPlugin(ScrollTrigger);
 const info = [
   {
     icon: Clock,
-    label: "Pertunjukan Harian",
-    value: "15.30 – 17.30 WIB",
-    detail: "Bale Karesmen, setiap hari — sudah termasuk sesi bermain angklung bersama.",
+    label: "Pertunjukan & SORA",
+    value: "Jadwal menyusul",
+    detail: "Tanggal dan sesi resmi ditampilkan ketika program dan penjualan tiket telah disetujui.",
     accent: "#7BBCE8",
   },
   {
     icon: MapPin,
     label: "Agrowalk",
-    value: "Selasa – Minggu",
-    detail: "08.00 – 14.00 WIB, lima titik edukasi dengan pemandu lokal.",
+    value: "Dalam persiapan",
+    detail: "Nyaba Lembur: sawah, leuweung awi, danau, dan rawayan; jadwal akan diumumkan.",
     accent: "#86C95A",
   },
   {
@@ -35,8 +35,8 @@ const info = [
   {
     icon: MapPin,
     label: "Lokasi",
-    value: "Kawasan Bale Pare",
-    detail: "Kota Baru Parahyangan, Padalarang, Kabupaten Bandung Barat.",
+    value: "Kota Baru Parahyangan",
+    detail: "Kabupaten Bandung Barat, Jawa Barat.",
     accent: "#E59A62",
   },
 ];
@@ -121,8 +121,8 @@ export default function PlanYourVisitSection() {
               Siap masuk ke cerita berikutnya?
             </h3>
             <p className="mt-3 text-[15px] leading-[1.75] text-muted">
-              Pesan tiket pertunjukan secara online, atau hubungi kami untuk jadwal rombongan dan
-              kebutuhan khusus.
+              Lihat program yang direncanakan dan pantau jadwal resmi melalui portal tiket ketika
+              pemesanan telah dibuka. Untuk pertanyaan rombongan, hubungi tim kami.
             </p>
           </div>
 
