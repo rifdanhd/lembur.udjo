@@ -11,6 +11,128 @@ enum AdminRole {
   ADMIN
   MONITOR
   STAFF
+  EDITOR
+  REVIEWER
+  VIEWER
+}
+
+enum ContentKind {
+  SOCIAL
+  EDITORIAL
+}
+
+enum ContentPillar {
+  HERITAGE
+  BAMBOO
+  MUSIC_EDUCATION
+  PERFORMANCE
+  TOURISM
+  FACILITY_PROGRESS
+  SUNDANESE_CULTURE
+  BRAND_CAMPAIGN
+  OTHER
+}
+
+enum ContentObjective {
+  AWARENESS
+  CONSIDERATION
+  CONVERSION
+  ENGAGEMENT
+  RETENTION
+}
+
+enum SocialPlatform {
+  INSTAGRAM
+  TIKTOK
+  YOUTUBE
+  FACEBOOK
+  MULTIPLE
+}
+
+enum ContentFormat {
+  CAROUSEL
+  SINGLE_IMAGE
+  REELS
+  STORIES
+  ARTICLE
+}
+
+enum ContentWorkflowStatus {
+  IDEA
+  SCRIPT
+  DESIGN
+  REVIEW
+  READY
+  SCHEDULED
+  PUBLISHED
+  REJECTED
+  NEEDS_REVISION
+}
+
+enum ContentApprovalStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+  NEEDS_REVISION
+}
+
+enum ContentPublicationStatus {
+  UNPUBLISHED
+  SCHEDULED_EXTERNALLY
+  PUBLISHED
+  PUBLICATION_FAILED
+}
+
+enum ContentSource {
+  LOCAL
+  NOTION
+}
+
+enum ContentAssetKind {
+  IMAGE
+  VIDEO
+  LINK
+  REFERENCE
+}
+
+enum ApprovalDecision {
+  APPROVED
+  REJECTED
+  NEEDS_REVISION
+}
+
+enum PublicationProvider {
+  METRICOOL
+  INSTAGRAM
+  MANUAL
+  WEBSITE
+}
+
+enum PublicationMode {
+  LOCAL_ONLY
+  EXTERNAL_HANDOFF
+  OFFICIAL_API
+}
+
+enum PublicationStatus {
+  PLANNED
+  SCHEDULED_EXTERNALLY
+  PUBLISHED
+  FAILED
+}
+
+enum IntegrationProvider {
+  INSTAGRAM
+  METRICOOL
+  NOTION
+}
+
+enum IntegrationStatus {
+  NOT_CONNECTED
+  NEEDS_SETUP
+  CONNECTED
+  ERROR
 }
 
 enum ProductType {
@@ -77,6 +199,12 @@ model User {
   sessions    StaffSession[]
   checkIns    CheckIn[]
   auditLogs   AuditLog[]
+  contentOwned       ContentItem[]        @relation("ContentOwner")
+  contentCreated     ContentItem[]        @relation("ContentCreatedBy")
+  contentUpdated     ContentItem[]        @relation("ContentUpdatedBy")
+  contentApprovals   ContentApproval[]
+  contentActivities  ContentActivityLog[]
+  integrationUpdates SocialIntegration[]
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 }
@@ -411,4 +539,238 @@ model EmailDelivery {
   updatedAt         DateTime @updatedAt
   @@index([state, nextAttemptAt])
   @@index([orderId])
+}
+
+// LUP Digital Content Management
+// Additive only: no existing ticketing table or column is altered here.
+// ---------------------------------------------------------------------------
+
+model ContentCampaign {
+  id          String        @id @default(cuid())
+  name        String
+  slug        String        @unique
+  description String?
+  objective   String?
+  startsAt    DateTime?
+  endsAt      DateTime?
+  active      Boolean       @default(true)
+  items       ContentItem[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([active, startsAt])
+}
+
+model ContentTag {
+  id        String        @id @default(cuid())
+  name      String        @unique
+  slug      String        @unique
+  items     ContentItem[] @relation("ContentTags")
+  createdAt DateTime      @default(now())
+
+  @@index([name])
+}
+
+model ContentItem {
+  id                String                   @id @default(cuid())
+  externalId        String?                  @unique
+  kind              ContentKind              @default(SOCIAL)
+  title             String
+  slug              String?                  @unique
+  pillar            ContentPillar            @default(HERITAGE)
+  campaignId        String?
+  campaign          ContentCampaign?         @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  objective         ContentObjective         @default(AWARENESS)
+  platform          SocialPlatform           @default(INSTAGRAM)
+  format            ContentFormat            @default(CAROUSEL)
+  plannedAt         DateTime?
+  ownerId           String?
+  owner             User?                    @relation("ContentOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  caption           String?
+  hashtags          String?
+  callToAction      String?
+  brief             String?
+  notes             String?
+  revisions         String?
+  status            ContentWorkflowStatus    @default(IDEA)
+  approvalStatus    ContentApprovalStatus    @default(NONE)
+  publicationStatus ContentPublicationStatus @default(UNPUBLISHED)
+  source            ContentSource            @default(LOCAL)
+  isPublic          Boolean                  @default(false)
+  publishedUrl      String?
+  publishedAt       DateTime?
+  createdById       String?
+  createdBy         User?                    @relation("ContentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedById       String?
+  updatedBy         User?                    @relation("ContentUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  tags              ContentTag[]             @relation("ContentTags")
+  slides            ContentSlide[]
+  assets            ContentAsset[]
+  approvals         ContentApproval[]
+  publications      ContentPublication[]
+  activities        ContentActivityLog[]
+  metrics           SocialMetric[]
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+
+  @@index([status, plannedAt])
+  @@index([kind, approvalStatus])
+  @@index([publicationStatus, plannedAt])
+  @@index([campaignId])
+  @@index([ownerId])
+  @@index([isPublic, approvalStatus])
+}
+
+model ContentSlide {
+  id          String      @id @default(cuid())
+  contentId   String
+  content     ContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  position    Int
+  headline    String?
+  body        String?
+  visualBrief String?
+  altText     String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@unique([contentId, position])
+  @@index([contentId])
+}
+
+model ContentAsset {
+  id        String           @id @default(cuid())
+  contentId String
+  content   ContentItem      @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  kind      ContentAssetKind @default(REFERENCE)
+  label     String?
+  url       String
+  altText   String?
+  position  Int              @default(0)
+  createdAt DateTime         @default(now())
+
+  @@index([contentId])
+}
+
+model ContentApproval {
+  id         String           @id @default(cuid())
+  contentId  String
+  content    ContentItem      @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  reviewerId String?
+  reviewer   User?            @relation(fields: [reviewerId], references: [id], onDelete: SetNull)
+  decision   ApprovalDecision
+  note       String?
+  createdAt  DateTime         @default(now())
+
+  @@index([contentId, createdAt])
+  @@index([reviewerId])
+}
+
+model ContentPublication {
+  id           String              @id @default(cuid())
+  contentId    String
+  content      ContentItem         @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  provider     PublicationProvider @default(METRICOOL)
+  mode         PublicationMode     @default(EXTERNAL_HANDOFF)
+  status       PublicationStatus   @default(PLANNED)
+  scheduledFor DateTime?
+  publishedAt  DateTime?
+  externalUrl  String?
+  externalId   String?
+  error        String?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  @@index([contentId, status])
+  @@index([status, scheduledFor])
+}
+
+model SocialIntegration {
+  id            String              @id @default(cuid())
+  provider      IntegrationProvider @unique
+  status        IntegrationStatus   @default(NOT_CONNECTED)
+  accountHandle String?
+  config        Json?
+  lastSyncAt    DateTime?
+  lastError     String?
+  updatedById   String?
+  updatedBy     User?               @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@index([provider, status])
+}
+
+model SyncLog {
+  id         String              @id @default(cuid())
+  provider   IntegrationProvider
+  direction  String
+  status     String
+  created    Int                 @default(0)
+  updated    Int                 @default(0)
+  skipped    Int                 @default(0)
+  message    String?
+  metadata   Json?
+  startedAt  DateTime            @default(now())
+  finishedAt DateTime?
+
+  @@index([provider, startedAt])
+}
+
+model ContentActivityLog {
+  id        String       @id @default(cuid())
+  contentId String?
+  content   ContentItem? @relation(fields: [contentId], references: [id], onDelete: SetNull)
+  actorId   String?
+  actor     User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action    String
+  metadata  Json?
+  createdAt DateTime     @default(now())
+
+  @@index([contentId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model SocialMetric {
+  id             String       @id @default(cuid())
+  provider       String
+  metricKey      String       @unique
+  date           DateTime     @db.Date
+  contentId      String?
+  content        ContentItem? @relation(fields: [contentId], references: [id], onDelete: SetNull)
+  followers      Int?
+  reach          Int?
+  views          Int?
+  interactions   Int?
+  saves          Int?
+  shares         Int?
+  engagementRate Float?
+  source         String
+  capturedAt     DateTime     @default(now())
+
+  @@index([provider, date])
+  @@index([contentId, date])
+}
+
+model SocialAccount {
+  id                  String              @id @default(cuid())
+  provider            IntegrationProvider @default(INSTAGRAM)
+  externalId          String
+  username            String
+  displayName         String?
+  pageId              String?
+  pageName            String?
+  accessTokenEncrypted String
+  tokenType           String              @default("PAGE")
+  scopes              String[]            @default([])
+  tokenExpiresAt      DateTime?
+  connectedAt         DateTime            @default(now())
+  verifiedAt          DateTime?
+  revokedAt           DateTime?
+  isActive            Boolean             @default(true)
+  lastError           String?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  @@unique([provider, externalId])
+  @@index([provider, isActive])
 }

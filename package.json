@@ -12,7 +12,8 @@
     "db:seed": "node scripts/ticketing-db.mjs seed",
     "db:check": "node scripts/ticketing-db.mjs check",
     "test:ticketing": "node scripts/test-ticketing.mjs",
-    "test:booking-browser": "node --import tsx scripts/test-booking-browser.mjs"
+    "test:booking-browser": "node --import tsx scripts/test-booking-browser.mjs",
+    "test:social-media": "node --import tsx --test scripts/test-social-media.mjs"
   },
   "dependencies": {
     "@designcodeio/threeui": "^1.2.0",

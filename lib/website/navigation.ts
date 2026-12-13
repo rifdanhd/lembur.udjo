@@ -36,6 +36,7 @@ export const PRIMARY_NAV: NavItem[] = [
     children: [
       { label: "Foto", href: "/#galeri" },
       { label: "Cerita", href: "/#cerita" },
+      { label: "LUP Stories", href: "/lup-stories" },
     ],
   },
   {
@@ -59,6 +60,7 @@ export const FOOTER_NAV_LINKS: NavChild[] = [
   { label: "Visualisasi Kawasan", href: "/#masterplan" },
   { label: "Siteplan", href: "/#siteplan" },
   { label: "Galeri & Cerita", href: "/#galeri" },
+  { label: "LUP Stories", href: "/lup-stories" },
   { label: "Rencanakan Kunjungan", href: "/#kunjungan" },
   { label: "FAQ", href: "/#faq" },
   { label: "Lokasi", href: "/#lokasi" },
