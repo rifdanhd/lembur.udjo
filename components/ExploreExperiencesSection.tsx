@@ -31,7 +31,7 @@ const experiences = [
     alt: "Agrowalk di antara kebun bambu dan persawahan",
     accent: "#86C95A",
     tag: "Alam",
-    href: "#kunjungan",
+    href: "/program#nyaba-lembur",
   },
   {
     id: "workshop",
@@ -43,7 +43,7 @@ const experiences = [
     alt: "Workshop pembuatan angklung bersama pengrajin",
     accent: "#ECCE68",
     tag: "Edukasi",
-    href: "#kunjungan",
+    href: "/program#workshop-angklung",
   },
 ];
 
