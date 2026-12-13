@@ -14,36 +14,36 @@ const experiences = [
     index: "01",
     title: "Karesmen Udjo",
     description:
-      "Ruang pertunjukan utama Lembur Udjo: angklung, arumba, tari, dan wayang golek dipentaskan dekat dengan penonton — sering kali berakhir dengan penonton ikut bermain.",
+      "Ruang budaya yang dirancang menampung hingga 500 orang dewasa, mempertemukan angklung, tari, cerita, dan pengalaman musikal SORA: Sounds & Orchestra of Angklung.",
     image: "/facilities/bale-karesmen.png",
     alt: "Pertunjukan angklung di Karesmen Udjo",
     accent: "#C95A4A",
     tag: "Pertunjukan",
-    href: "#kunjungan",
+    href: "/program#sora",
   },
   {
     id: "agrowalk",
     index: "02",
     title: "Agrowalk",
     description:
-      "Perjalanan berpemandu ke lima titik edukasi: peternakan, pengolahan sampah organik, bibit pepaya, arboretum bambu, dan sentra perajin.",
+      "Nyaba Lembur mengajak pengunjung menyusuri sawah dan leuweung awi, mengenal akar kehidupan angklung, lalu menuju tepian danau dan jembatan rawayan.",
     image: "/facilities/agrowalk.png",
     alt: "Agrowalk di antara kebun bambu dan persawahan",
     accent: "#86C95A",
     tag: "Alam",
-    href: "#kunjungan",
+    href: "/program#nyaba-lembur",
   },
   {
     id: "workshop",
     index: "03",
     title: "Workshop Angklung",
     description:
-      "Belajar langsung dari pengrajin: mengenal bambu, merangkai tabung, dan membawa pulang nada pertama yang kamu mainkan sendiri.",
+      "Mengenal bambu, menentukan nada, merangkai, dan mencoba memainkan angklung; hasil karya pribadi dirancang dapat dibawa pulang.",
     image: "/facilities/workshop-angklung.png",
     alt: "Workshop pembuatan angklung bersama pengrajin",
     accent: "#ECCE68",
     tag: "Edukasi",
-    href: "#kunjungan",
+    href: "/program#workshop-angklung",
   },
 ];
 
@@ -83,19 +83,19 @@ export default function ExploreExperiencesSection() {
             eyebrow="Explore Experiences"
             title={
               <>
-                Tiga cara memulai
+                Tiga pintu menuju
                 <br />
                 <em className="font-normal italic">perjalananmu.</em>
               </>
             }
-            description="Pilih panggungnya, jalurnya, atau tangannya — ketiganya bertemu di satu lembur."
+            description="Kenali pertunjukan, perjalanan alam, dan workshop; seluruh program masih dalam tahap persiapan."
             accent="#E59A62"
           />
           <a
-            href="#kunjungan"
+            href="/program"
             className="inline-flex min-h-[44px] shrink-0 items-center gap-2 self-start text-[11px] font-bold uppercase tracking-[0.2em] text-forest transition-colors hover:text-lup-red lg:self-auto"
           >
-            Rencanakan kunjungan
+            Lihat seluruh program
             <span aria-hidden="true">↗</span>
           </a>
         </div>
