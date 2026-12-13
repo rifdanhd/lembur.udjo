@@ -77,7 +77,7 @@ const chapters: Chapter[] = [
     title: "Lembur Udjo Parahyangan",
     accent: "#C95A4A",
     paragraphs: [
-      "Keep the Old, Create the New. Warisan itu kini dibawa ke kawasan baru di Bale Pare: ruang pertunjukan, workshop angklung, agrowalk, dan konservasi bambu dalam satu perjalanan.",
+      "Keep the Old, Create the New. Warisan itu kini dilanjutkan di Kota Baru Parahyangan: ruang pertunjukan, workshop angklung, sawah, leuweung awi, dan konservasi bambu dalam satu perjalanan.",
       "Bunyi yang sama, ruang yang lebih luas — agar budaya Sunda tetap hidup di tengah masyarakatnya.",
     ],
     image: "/LUP.png",
