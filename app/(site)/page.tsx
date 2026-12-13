@@ -1,6 +1,7 @@
 import Navbar from "@/components/Navbar";
 import HeroSection from "@/components/HeroSection";
 import AngklungJourneySection from "@/components/AngklungJourneySection";
+import { LemburIntroductionSection, RagamKegiatanSection } from "@/components/LupEditorialSections";
 import ExploreExperiencesSection from "@/components/ExploreExperiencesSection";
 import ExploreLupSection from "@/components/ExploreLupSection";
 import MasterplanSection from "@/components/MasterplanSection";
@@ -30,8 +31,10 @@ export default async function Home() {
       <main className="min-h-screen overflow-x-hidden bg-background text-forest">
         <Navbar />
         <HeroSection items={sectionImages(images, "banner")} />
+        <LemburIntroductionSection />
         <AngklungJourneySection />
         <ExploreExperiencesSection />
+        <RagamKegiatanSection />
         <ExploreLupSection images={sectionImages(images, "fasilitas")} />
         <MasterplanSection items={sectionImages(images, "masterplan")} />
         <SiteplanSection />
