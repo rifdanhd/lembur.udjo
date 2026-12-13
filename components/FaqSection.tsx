@@ -10,15 +10,15 @@ const faqs = [
   },
   {
     q: "Kapan pertunjukan angklung berlangsung?",
-    a: "Pertunjukan Angklung & Seni Jawa Barat berlangsung setiap hari pukul 15.30 – 17.30 WIB di Bale Karesmen, sudah termasuk sesi bermain angklung bersama penonton.",
+    a: "Pertunjukan SORA dan program Karesmen Udjo masih dalam tahap persiapan. Jadwal resmi akan ditampilkan di portal tiket setelah disetujui.",
   },
   {
     q: "Apa saja pengalaman yang bisa dicoba pengunjung?",
-    a: "Pertunjukan angklung interaktif, wayang golek, tari tradisional, workshop pembuatan angklung, Agrowalk lima titik edukasi keberlanjutan, serta konservasi rumpun bambu.",
+    a: "Konsep pengalamannya mencakup SORA, Nyaba Lembur (Agrowalk), Workshop Angklung, Botram, workshop gastronomi, Art & Craft, Ingon-Ingon, Kaulinan Barudak Lembur, dan kegiatan kolaborasi budaya. Ketersediaan tiap program menunggu pengumuman resmi.",
   },
   {
     q: "Bagaimana jadwal Agrowalk dan Helaran?",
-    a: "Agrowalk berlangsung Selasa – Minggu pukul 08.00 – 14.00 WIB dengan lima titik kunjungan dan pemandu lokal. Helaran Tradisi berlangsung pukul 10.00 – 12.00 WIB dan memerlukan reservasi terlebih dahulu.",
+    a: "Jadwal Nyaba Lembur (Agrowalk), pertunjukan, dan kegiatan budaya belum diumumkan sebagai jadwal operasional resmi. Pantau informasi terbaru melalui portal tiket atau tim reservasi.",
   },
   {
     q: "Apakah melayani kunjungan rombongan sekolah atau komunitas?",
@@ -26,7 +26,7 @@ const faqs = [
   },
   {
     q: "Bagaimana cara melakukan reservasi atau bertanya?",
-    a: "Hubungi kami lewat tombol WhatsApp, telepon (022) 7279765, atau email corsec.lemburudjo@gmail.com. Tim kami akan membantu jadwal, kapasitas, dan kebutuhan kunjungan Anda.",
+    a: "Hubungi tim melalui tombol WhatsApp resmi pada website. Harga, jadwal, dan kapasitas akan mengikuti informasi yang telah disetujui dan dibuka pada sistem reservasi.",
   },
 ];
 
