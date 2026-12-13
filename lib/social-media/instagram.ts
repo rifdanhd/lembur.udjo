@@ -14,6 +14,7 @@ export {
   INSTAGRAM_STATE_COOKIE,
   instagramRedirectUri,
   metaConfig,
+  publicAppOrigin,
 } from "./meta-oauth";
 
 async function graphJson<T>(path: string, params: Record<string, string>): Promise<T> {
