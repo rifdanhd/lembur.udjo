@@ -48,6 +48,34 @@ export function instagramRedirectUri(origin: string): string {
   return uri.toString();
 }
 
+/**
+ * Origin publik aplikasi untuk pengalihan OAuth. Diutamakan konfigurasi server
+ * (META_INSTAGRAM_REDIRECT_URI) agar tidak bergantung pada host dari permintaan
+ * klien yang dapat ditiru. Jika belum dikonfigurasi, mencoba header forwarded
+ * yang divalidasi (https + host) sebagai fallback; tidak pernah percaya pada
+ * host mentah dari request karena bisa menyebabkan open redirect.
+ */
+export function publicAppOrigin(headers: Headers): string {
+  const configured = process.env.META_INSTAGRAM_REDIRECT_URI?.trim();
+  if (configured) {
+    try {
+      return new URL(configured).origin;
+    } catch {
+      // Konfigurasi tidak valid; coba fallback forwarded headers di bawah.
+    }
+  }
+  const proto = headers.get("x-forwarded-proto");
+  const host = headers.get("x-forwarded-host");
+  if (proto === "https:" && host && /^[a-z0-9.-]+(:\d+)?$/i.test(host)) {
+    try {
+      return new URL(`${proto}//${host}`).origin;
+    } catch {
+      // Host forwarded tidak valid; biarkan pemanggil menentukan fallback.
+    }
+  }
+  return "";
+}
+
 export function createOAuthState(): string {
   return randomBytes(24).toString("base64url");
 }

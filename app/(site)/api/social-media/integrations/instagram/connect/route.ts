@@ -6,6 +6,7 @@ import {
   createOAuthState,
   INSTAGRAM_STATE_COOKIE,
   metaConfig,
+  publicAppOrigin,
 } from "@/lib/social-media/instagram";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +27,8 @@ export async function GET(request: Request) {
 
   try {
     const state = createOAuthState();
-    const response = NextResponse.redirect(authorizeUrl(new URL(request.url).origin, state));
+    const origin = publicAppOrigin(request.headers) || new URL(request.url).origin;
+    const response = NextResponse.redirect(authorizeUrl(origin, state));
     response.cookies.set(INSTAGRAM_STATE_COOKIE, state, {
       httpOnly: true,
       sameSite: "lax",

@@ -5,6 +5,7 @@ import {
   connectInstagram,
   INSTAGRAM_STATE_COOKIE,
   instagramRedirectUri,
+  publicAppOrigin,
   recordInstagramError,
 } from "@/lib/social-media/instagram";
 import { socialDb } from "@/lib/social-media/service";
@@ -13,7 +14,8 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 function back(request: NextRequest, status: string) {
-  return NextResponse.redirect(new URL(`/admin/social-media/integrations?instagram=${status}`, request.url));
+  const origin = publicAppOrigin(request.headers) || new URL(request.url).origin;
+  return NextResponse.redirect(new URL(`/admin/social-media/integrations?instagram=${status}`, origin));
 }
 
 export async function GET(request: NextRequest) {
@@ -44,9 +46,10 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    const publicOrigin = publicAppOrigin(request.headers) || url.origin;
     await connectInstagram(socialDb(), {
       code,
-      redirectUri: instagramRedirectUri(url.origin),
+      redirectUri: instagramRedirectUri(publicOrigin),
       actorId: user.id,
     });
     const response = back(request, "connected");
